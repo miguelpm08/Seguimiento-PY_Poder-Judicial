@@ -9,7 +9,6 @@ export async function GET(request: NextRequest) {
   const listName = searchParams.get('listName') || DEFAULT_CONFIG.listName;
 
   if (!token) {
-    // Si no hay token configurado, retorna los datos de muestra iniciales
     return NextResponse.json({
       success: true,
       source: 'sample',
@@ -19,7 +18,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items?$expand=fields`;
+    const url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items?$expand=fields&$top=999`;
     const res = await fetch(url, {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -35,7 +34,7 @@ export async function GET(request: NextRequest) {
         source: 'sample',
         sedes: INITIAL_SEDES,
         error: err.error?.message || `Error ${res.status}: ${res.statusText}`,
-      }, { status: 200 }); // Retornamos 200 con fallback para no romper la UI
+      }, { status: 200 });
     }
 
     const data = await res.json();
@@ -64,25 +63,22 @@ export async function PATCH(request: NextRequest) {
     const effectiveToken = token || process.env.AZURE_ACCESS_TOKEN;
 
     if (!effectiveToken) {
-      // Simular guardado exitoso en modo demo
       return NextResponse.json({ success: true, mode: 'demo_simulated' });
     }
 
     const url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items/${itemId}/fields`;
 
-    // Mapeo de campos a formato SharePoint
+    // Mapeo a los nombres de columna reales de SharePoint Online
     const fieldsToPatch: Record<string, any> = {};
-    if (fields.title) fieldsToPatch.Title = fields.title;
-    if (fields.codigoSede) fieldsToPatch.CodigoSede = fields.codigoSede;
-    if (fields.departamento) fieldsToPatch.Departamento = fields.departamento;
-    if (fields.direccion) fieldsToPatch.Direccion = fields.direccion;
-    if (fields.distritoJudicial) fieldsToPatch.DistritoJudicial = fields.distritoJudicial;
-    if (fields.estadoOperativo) fieldsToPatch.EstadoOperativo = fields.estadoOperativo;
-    if (fields.fechaProgramada) fieldsToPatch.FechaProgramada = fields.fechaProgramada;
-    if (fields.estadoProgramacion) fieldsToPatch.EstadoProgramacion = fields.estadoProgramacion;
-    if (fields.responsable) fieldsToPatch.Responsable = fields.responsable;
-    if (fields.tipoVisita) fieldsToPatch.TipoVisita = fields.tipoVisita;
-    if (fields.observaciones) fieldsToPatch.Observaciones = fields.observaciones;
+    if (fields.title) fieldsToPatch.field_4 = fields.title;
+    if (fields.estado) fieldsToPatch.field_20 = fields.estado;
+    if (fields.fechaProgramada !== undefined) fieldsToPatch.field_21 = fields.fechaProgramada || null;
+    if (fields.responsable !== undefined) fieldsToPatch.field_22 = fields.responsable || null;
+    if (fields.observaciones !== undefined) fieldsToPatch.field_23 = fields.observaciones || null;
+    if (fields.circuito) fieldsToPatch.field_1 = fields.circuito;
+    if (fields.corte) fieldsToPatch.field_2 = fields.corte;
+    if (fields.codigoSede) fieldsToPatch.field_3 = fields.codigoSede;
+    if (fields.direccion) fieldsToPatch.field_7 = fields.direccion;
 
     const res = await fetch(url, {
       method: 'PATCH',
@@ -124,17 +120,18 @@ export async function POST(request: NextRequest) {
     const url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items`;
 
     const fieldsToCreate: Record<string, any> = {
-      Title: fields.title,
-      CodigoSede: fields.codigoSede,
-      Departamento: fields.departamento,
-      Direccion: fields.direccion,
-      DistritoJudicial: fields.distritoJudicial,
-      EstadoOperativo: fields.estadoOperativo || 'Operativo',
-      FechaProgramada: fields.fechaProgramada,
-      EstadoProgramacion: fields.estadoProgramacion || 'Pendiente',
-      Responsable: fields.responsable,
-      TipoVisita: fields.tipoVisita || 'Inspección',
-      Observaciones: fields.observaciones,
+      Title: fields.id || String(Date.now()),
+      field_1: fields.circuito,
+      field_2: fields.corte,
+      field_3: fields.codigoSede,
+      field_4: fields.title,
+      field_7: fields.direccion,
+      field_9: fields.departamento,
+      field_10: fields.provincia,
+      field_20: fields.estado || 'Pendiente',
+      field_21: fields.fechaProgramada || null,
+      field_22: fields.responsable || null,
+      field_23: fields.observaciones || null,
     };
 
     const res = await fetch(url, {

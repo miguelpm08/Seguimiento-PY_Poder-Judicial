@@ -10,60 +10,56 @@ export const DEFAULT_CONFIG: SharePointConfig = {
 const VALID_ESTADOS: EstadoSede[] = ['Pendiente', 'Programado', 'Validado', 'Migrado', 'Observado'];
 
 /**
- * Normaliza un elemento retornado por Microsoft Graph API
+ * Normaliza un elemento retornado por Microsoft Graph API mapeando tanto
+ * los nombres internos de SharePoint (field_1..field_23) como nombres estándar.
  */
 export function normalizeSharePointItem(rawItem: any): SedeItem {
   const f = rawItem.fields || {};
 
-  const title = f.Title || f.Nombre || f.Sede || f.NombreSede || `Sede #${rawItem.id}`;
-  const corte = f.Corte || f.DistritoJudicial || f.CorteSuperior || "Corte Superior de Justicia";
-  const codigoSede = f.CodigoSede || f.CodigoPJ || f.Codigo || f.ID_Sede || `PJ-${rawItem.id}`;
-  const circuito = f.Circuito || f.CircuitoEnlace || f.ID_Circuito || f.Enlace || "CIR-ON-00" + rawItem.id;
-  const departamento = f.Departamento || f.Region || f.Ciudad || "Lima";
-  const provincia = f.Provincia || f.Ciudad || departamento;
-  const direccion = f.Direccion || f.Ubicacion || f.Address || "Dirección no registrada";
-  const coordenadas = f.Coordenadas || f.GPS || f.LatLong || "";
-  const ipRouter = f.IP_Router || f.IP || f.IPGestion || "";
-  const anchoBanda = f.AnchoBanda || f.Velocidad || f.Capacidad || "100 Mbps FO";
+  // Mapeo con nombres internos reales de SharePoint
+  const title = f.field_4 || f.Title || f.Nombre || f.Sede || f.NombreSede || `Sede #${rawItem.id}`;
+  const corte = f.field_2 || f.Corte || f.DistritoJudicial || f.CorteSuperior || "Corte Superior de Justicia";
+  const codigoSede = f.field_3 || f.CodigoSede || f.CodigoPJ || f.Codigo || f.ID_Sede || `PJ-${rawItem.id}`;
+  const circuito = String(f.field_1 || f.Circuito || f.CircuitoEnlace || `CIR-ON-${rawItem.id}`);
+  const departamento = f.field_9 || f.Departamento || f.Region || f.Ciudad || "Lima";
+  const provincia = f.field_10 || f.Provincia || f.Ciudad || departamento;
+  const distrito = f.field_11 || f.Distrito || '';
+  const direccion = f.field_7 || f.Direccion || f.Ubicacion || f.Address || "Dirección no registrada";
+  
+  let coordenadas = f.Coordenadas || '';
+  if (f.field_12 !== undefined && f.field_13 !== undefined && f.field_12 !== null && f.field_13 !== null) {
+    coordenadas = `${f.field_12}, ${f.field_13}`;
+  }
 
-  // Mapeo flexible de ESTADO
-  const rawEstado = f.Estado || f.ESTADO || f.EstadoSede || f.EstadoOperativo || f.EstadoProgramacion || "Pendiente";
+  const ipRouter = f.IP_Router || f.IP || f.IPGestion || "";
+  const anchoBanda = f.field_5 || f.AnchoBanda || f.Velocidad || "Fibra Óptica ON Empresas";
+
+  // Mapeo flexible de ESTADO (field_20)
+  const rawEstado = f.field_20 || f.Estado || f.ESTADO || f.EstadoSede || "Pendiente";
   let estado: EstadoSede = 'Pendiente';
   if (VALID_ESTADOS.includes(rawEstado as EstadoSede)) {
     estado = rawEstado as EstadoSede;
-  } else if (rawEstado === 'Operativo' || rawEstado === 'Atendida') {
+  } else if (rawEstado === 'RACKEADO' || rawEstado === 'Operativo' || rawEstado === 'Atendida') {
     estado = 'Migrado';
-  } else if (rawEstado === 'Programada') {
+  } else if (rawEstado === 'Programada' || rawEstado === 'PROGRAMADO') {
     estado = 'Programado';
+  } else if (rawEstado === 'VALIDADO') {
+    estado = 'Validado';
   } else if (rawEstado === 'Requiere Atención' || rawEstado === 'En Mantenimiento') {
     estado = 'Observado';
   }
 
-  const fechaProgramada = f.FechaProgramada || f.Fecha_x0020_Programada || f.Fecha || "";
-  const responsable = f.Responsable || f.AsignadoA || f.Tecnico || "Sin asignar";
+  const fechaProgramada = f.field_21 || f.FechaProgramada || f.Fecha_x0020_Programada || f.Fecha || "";
+  const responsable = f.field_22 || f.Responsable || f.AsignadoA || f.Tecnico || "Sin asignar";
   const tipoVisita = f.TipoVisita || f.Tipo_x0020_Visita || "Migración";
-  const observaciones = f.Observaciones || f.Comentarios || f.Notas || "";
-
-  const standardKeys = [
-    'Title', 'Nombre', 'Sede', 'Departamento', 'Region', 'CodigoSede', 'Codigo',
-    'Provincia', 'Direccion', 'DistritoJudicial', 'Corte', 'Circuito', 'Coordenadas',
-    'Estado', 'ESTADO', 'FechaProgramada', 'Responsable', 'TipoVisita', 'Observaciones',
-    'id', 'ContentType', 'Modified', 'Created', 'AuthorLookupId', 'EditorLookupId', '_UIRefCount'
-  ];
-  
-  const extraFields: Record<string, any> = {};
-  for (const [key, val] of Object.entries(f)) {
-    if (!standardKeys.includes(key) && !key.startsWith('@') && typeof val !== 'object') {
-      extraFields[key] = val;
-    }
-  }
+  const observaciones = f.field_23 || f.Observaciones || f.Comentarios || f.Notas || "";
 
   return {
     id: String(rawItem.id),
     title,
     codigoSede,
     corte,
-    distritoJudicial: corte,
+    distritoJudicial: distrito ? `${distrito} (${departamento})` : corte,
     circuito,
     departamento,
     provincia,
@@ -72,13 +68,12 @@ export function normalizeSharePointItem(rawItem: any): SedeItem {
     ipRouter,
     anchoBanda,
     estado,
-    fechaProgramada: fechaProgramada ? fechaProgramada.split('T')[0] : '',
+    fechaProgramada: fechaProgramada ? String(fechaProgramada).split('T')[0] : '',
     responsable,
     tipoVisita: (['Inspección', 'Mantenimiento', 'Instalación', 'Migración', 'Auditoría'].includes(tipoVisita)
       ? tipoVisita
       : 'Migración') as any,
     observaciones,
-    extraFields,
     lastModified: rawItem.lastModifiedDateTime || f.Modified,
   };
 }
@@ -99,7 +94,7 @@ export async function getSedesFromSharePoint(token: string, config: Partial<Shar
 
   const sitePath = config.sitePath || DEFAULT_CONFIG.sitePath;
   const listName = config.listName || DEFAULT_CONFIG.listName;
-  const url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items?$expand=fields`;
+  const url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items?$expand=fields&$top=999`;
 
   try {
     const res = await fetch(url, {

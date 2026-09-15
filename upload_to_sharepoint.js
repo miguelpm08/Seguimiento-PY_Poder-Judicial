@@ -1,82 +1,108 @@
-/**
- * Script para cargar o sincronizar por lotes las 745 Sedes del Poder Judicial
- * directamente a SharePoint List "BD_Poder_Judicial" a través de Microsoft Graph API.
- * 
- * Uso:
- * node upload_to_sharepoint.js "TU_ACCESS_TOKEN_AQUI"
- */
-
 const fs = require('fs');
 const path = require('path');
+const validToken = require('./valid_token.js');
 
-const token = process.argv[2] || process.env.AZURE_ACCESS_TOKEN;
 const sitePath = "onperusac.sharepoint.com:/sites/PROYECTOMIGUEL";
 const listName = "BD_Poder_Judicial";
 
-if (!token) {
-  console.error("ERROR: Debes proporcionar el Access Token de Graph Explorer o Azure.");
-  console.log("Ejemplo de uso:");
-  console.log('node upload_to_sharepoint.js "eyJ0eXAiOiJKV1Qi..."');
-  process.exit(1);
-}
+async function uploadAllMissing() {
+  console.log("=== INICIANDO SINCRONIZACIÓN MASIVA HACIA SHAREPOINT ONLINE ===");
+  console.log("Lista destino: BD_Poder_Judicial (Sitio PROYECTOMIGUEL)");
 
-const dataPath = path.join(__dirname, 'src', 'data', 'sedesReal745.json');
-const sedes = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
-
-console.log(`Iniciando sincronización de ${sedes.length} sedes a SharePoint List "${listName}"...`);
-
-async function uploadSede(sede, index) {
-  const url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items`;
-
-  const fields = {
-    Title: sede.title,
-    CodigoSede: sede.codigoSede,
-    Corte: sede.corte,
-    Circuito: sede.circuito,
-    Departamento: sede.departamento,
-    Provincia: sede.provincia,
-    Direccion: sede.direccion,
-    Coordenadas: sede.coordenadas,
-    Estado: sede.estado || 'Pendiente',
-    FechaProgramada: sede.fechaProgramada || null,
-    Responsable: sede.responsable || null,
-    TipoVisita: sede.tipoVisita || 'Migración',
-    Observaciones: sede.observaciones || null,
-  };
-
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ fields }),
-    });
-
+  // 1. Obtener items ya existentes para evitar duplicados
+  let url = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items?$expand=fields&$top=999`;
+  const existingItems = [];
+  while (url) {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${validToken}` } });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      console.warn(`[${index + 1}/${sedes.length}] Error en sede ${sede.codigoSede}:`, err.error?.message || res.statusText);
-      return false;
+      console.error("Error al consultar existentes:", res.status, await res.text());
+      return;
+    }
+    const data = await res.json();
+    (data.value || []).forEach(it => existingItems.push(it));
+    url = data['@odata.nextLink'];
+  }
+
+  console.log(`Registros detectados actualmente en SharePoint: ${existingItems.length}`);
+  const existingCircuitos = new Set(existingItems.map(it => String(it.fields?.field_1 || '')).filter(Boolean));
+  const existingCodPJ = new Set(existingItems.map(it => String(it.fields?.field_3 || '')).filter(Boolean));
+
+  // 2. Leer las 745 sedes del Excel
+  const sedes745 = JSON.parse(fs.readFileSync(path.join(__dirname, 'src', 'data', 'sedesReal745.json'), 'utf-8'));
+  const faltantes = sedes745.filter(s => !existingCircuitos.has(String(s.circuito)) && !existingCodPJ.has(String(s.codigoSede)));
+
+  console.log(`Total sedes en el Excel: ${sedes745.length}`);
+  console.log(`Sedes ya existentes: ${sedes745.length - faltantes.length}`);
+  console.log(`Sedes a sincronizar e insertar en SharePoint: ${faltantes.length}\n`);
+
+  let creados = 0;
+  let errores = 0;
+
+  for (let i = 0; i < faltantes.length; i++) {
+    const s = faltantes[i];
+    const postUrl = `https://graph.microsoft.com/v1.0/sites/${sitePath}:/lists/${listName}/items`;
+
+    // Descomponer coordenadas si existen
+    let coordX = null;
+    let coordY = null;
+    if (s.coordenadas && s.coordenadas.includes(',')) {
+      const parts = s.coordenadas.split(',');
+      coordX = parseFloat(parts[0].trim()) || null;
+      coordY = parseFloat(parts[1].trim()) || null;
     }
 
-    console.log(`[${index + 1}/${sedes.length}] Sede ${sede.codigoSede} - "${sede.title}" cargada exitosamente.`);
-    return true;
-  } catch (err) {
-    console.error(`[${index + 1}/${sedes.length}] Excepción en sede ${sede.codigoSede}:`, err.message);
-    return false;
+    const fields = {
+      Title: String(s.id),
+      field_1: parseInt(s.circuito) || s.circuito,
+      field_2: s.corte,
+      field_3: s.codigoSede,
+      field_4: s.title,
+      field_5: s.anchoBanda,
+      field_7: s.direccion,
+      field_9: s.departamento,
+      field_10: s.provincia,
+      field_11: s.distritoJudicial,
+      field_12: coordX,
+      field_13: coordY,
+      field_20: s.estado || 'Pendiente',
+      field_21: s.fechaProgramada || null,
+      field_22: s.responsable || null,
+      field_23: s.observaciones || null,
+    };
+
+    try {
+      const res = await fetch(postUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${validToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ fields })
+      });
+
+      if (res.ok) {
+        creados++;
+        if (creados % 25 === 0 || creados === faltantes.length) {
+          console.log(`[Avance: ${creados}/${faltantes.length}] Sedes sincronizadas con éxito a SharePoint...`);
+        }
+      } else {
+        errores++;
+        const err = await res.json().catch(() => ({}));
+        console.warn(`Error en sede ${s.codigoSede}:`, err.error?.message || res.statusText);
+      }
+    } catch (e) {
+      errores++;
+      console.error(`Excepción en sede ${s.codigoSede}:`, e.message);
+    }
+
+    // Pequeña pausa para respetar cuotas de Microsoft Graph
+    await new Promise(r => setTimeout(r, 120));
   }
+
+  console.log("\n=== SINCRONIZACIÓN COMPLETADA CON ÉXITO ===");
+  console.log(`Total sedes nuevas insertadas en SharePoint: ${creados}`);
+  console.log(`Errores: ${errores}`);
+  console.log(`Total estimado ahora en SharePoint: ${existingItems.length + creados}`);
 }
 
-async function run() {
-  let successCount = 0;
-  for (let i = 0; i < sedes.length; i++) {
-    const ok = await uploadSede(sedes[i], i);
-    if (ok) successCount++;
-    // Pausa breve para respetar límites de throttling de Microsoft Graph
-    await new Promise(resolve => setTimeout(resolve, 150));
-  }
-  console.log(`\nProceso finalizado. Total exitosos: ${successCount} de ${sedes.length}`);
-}
-
-run();
+uploadAllMissing();
