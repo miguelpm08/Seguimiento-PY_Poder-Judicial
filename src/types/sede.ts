@@ -17,7 +17,8 @@ export interface SedeItem {
   
   // Programación y responsable
   fechaProgramada?: string; // YYYY-MM-DD
-  responsable?: string; // Técnico asignado
+  responsable?: string; // Coordinador responsable asignado
+  sector?: string; // CENTRO, SUR, NORTE, SELVA
   tipoVisita?: 'Inspección' | 'Mantenimiento' | 'Instalación' | 'Migración' | 'Auditoría';
   observaciones?: string;
 
@@ -25,6 +26,20 @@ export interface SedeItem {
   extraFields?: Record<string, any>;
   lastModified?: string;
 }
+
+export const COORDINADORES_POR_SECTOR: Record<string, string> = {
+  CENTRO: 'Rodrigo Romero',
+  SUR: 'Angel Cruz',
+  NORTE: 'Noemi Rivera',
+  SELVA: 'Miguel Pando',
+};
+
+export const LISTA_COORDINADORES = [
+  'Rodrigo Romero',
+  'Angel Cruz',
+  'Noemi Rivera',
+  'Miguel Pando',
+];
 
 export interface SharePointConfig {
   token?: string;

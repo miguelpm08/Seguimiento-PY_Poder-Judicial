@@ -225,14 +225,18 @@ export default function NewSedeModal({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Responsable Técnico</label>
-                <input
-                  type="text"
+                <label className="block font-bold text-slate-700 mb-1">Coordinador Responsable</label>
+                <select
                   value={responsable}
                   onChange={(e) => setResponsable(e.target.value)}
-                  placeholder="Ing. Asignado"
-                  className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900 focus:border-red-600 outline-none"
-                />
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-slate-900 font-semibold focus:border-red-600 outline-none"
+                >
+                  <option value="">Seleccionar Coordinador...</option>
+                  <option value="Rodrigo Romero">Rodrigo Romero (Sector CENTRO)</option>
+                  <option value="Angel Cruz">Angel Cruz (Sector SUR)</option>
+                  <option value="Noemi Rivera">Noemi Rivera (Sector NORTE)</option>
+                  <option value="Miguel Pando">Miguel Pando (Sector SELVA)</option>
+                </select>
               </div>
             </div>
           </div>

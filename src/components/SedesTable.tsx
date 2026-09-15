@@ -70,7 +70,7 @@ export default function SedesTable({
       'Coordenadas',
       'ESTADO',
       'Fecha Programada',
-      'Responsable',
+      'Coordinador Responsable',
       'Tipo Visita',
       'Observaciones'
     ];
@@ -135,7 +135,7 @@ export default function SedesTable({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por sede, corte, circuito ON, código PJ, dirección o técnico..."
+              placeholder="Buscar por sede, corte, circuito ON, código PJ, dirección o coordinador..."
               className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-600 outline-none transition-all"
             />
           </div>
@@ -226,7 +226,7 @@ export default function SedesTable({
                 <th className="py-3.5 px-4">Región / Ubicación</th>
                 <th className="py-3.5 px-4 font-black text-slate-900">ESTADO</th>
                 <th className="py-3.5 px-4">Fecha Programada</th>
-                <th className="py-3.5 px-4">Responsable</th>
+                <th className="py-3.5 px-4">Coordinador Responsable</th>
                 <th className="py-3.5 px-4 text-right">Ficha</th>
               </tr>
             </thead>

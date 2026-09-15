@@ -308,7 +308,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
               </p>
 
               <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Técnico: <strong className="text-slate-800">{sede.responsable || 'Sin asignar'}</strong></span>
+                <span>Coordinador: <strong className="text-slate-800">{sede.responsable || 'Sin asignar'}</strong></span>
                 <span className="font-bold text-red-600 group-hover:underline inline-flex items-center">
                   <span>Abrir ficha</span>
                   <ChevronRight className="w-3.5 h-3.5 ml-0.5" />

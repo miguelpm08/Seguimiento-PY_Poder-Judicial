@@ -3,23 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import { SedeItem, EstadoSede } from '../types/sede';
 import {
-  X,
   ArrowLeft,
   Building2,
-  Network,
   MapPin,
-  Calendar,
-  User,
-  AlertOctagon,
   CheckCircle2,
   ExternalLink,
-  ShieldCheck,
-  Clock,
-  CheckCheck,
-  AlertTriangle,
-  Edit3,
-  Save,
-  Radio
+  Save
 } from 'lucide-react';
 import { DEPARTAMENTOS_PERU } from '../lib/mockData';
 
@@ -136,30 +125,100 @@ export default function SedeDetailSubScreen({
             <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${getStatusBadge(formData.estado)}`}>
               {formData.estado || 'Pendiente'}
             </span>
-            <button
-              onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
           </div>
         </div>
 
         {/* Contenido Desplazable de la Sub-pantalla */}
         <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
           
-          {/* SECTOR 1: ESTADO OPERATIVO & PROGRAMACIÓN (Requerimiento 2) */}
+          {/* CUADRO UNIFICADO: DATOS GENERALES */}
           <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
               <span className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
-                <Radio className="w-4 h-4 text-red-600" />
-                <span>Control de Estado Operativo de Sede</span>
+                <Building2 className="w-4 h-4 text-red-600" />
+                <span>Datos Generales</span>
               </span>
-              <span className="text-[11px] font-mono text-slate-400">SharePoint BD_Poder_Judicial</span>
+              {formData.sector && (
+                <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold text-[10px] uppercase tracking-wider">
+                  Sector {formData.sector}
+                </span>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Nuevo Selector ESTADO: Pendiente, Programado, Validado, Migrado, Observado */}
+            {/* Fila 1: Nombre de Sede y Código PJ */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
+                  NOMBRE DE LA SEDE JUDICIAL *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.title || ''}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900 focus:border-red-600 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
+                  CÓDIGO PJ
+                </label>
+                <input
+                  type="text"
+                  value={formData.codigoSede || ''}
+                  onChange={(e) => setFormData({ ...formData, codigoSede: e.target.value })}
+                  placeholder="PJ-001"
+                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-mono font-bold text-slate-900 focus:border-red-600 outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Fila 2: Corte Superior de Justicia */}
+            <div>
+              <label className="block font-bold text-slate-700 mb-1 text-[11px]">
+                CORTE SUPERIOR DE JUSTICIA
+              </label>
+              <input
+                type="text"
+                value={formData.corte || formData.distritoJudicial || ''}
+                onChange={(e) => setFormData({ ...formData, corte: e.target.value, distritoJudicial: e.target.value })}
+                placeholder="Corte Superior de Justicia de..."
+                className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-900 focus:border-red-600 outline-none"
+              />
+            </div>
+
+            {/* Fila 3: Telecomunicaciones ON Empresas (Circuito y Tipo de Sede) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 border-t border-slate-200/60">
+              <div>
+                <label className="block font-bold text-red-600 mb-1 text-[11px]">
+                  CIRCUITO ON EMPRESAS
+                </label>
+                <input
+                  type="text"
+                  value={formData.circuito || ''}
+                  onChange={(e) => setFormData({ ...formData, circuito: e.target.value })}
+                  placeholder="CIR-ON-..."
+                  className="w-full px-3.5 py-2 bg-red-50/40 border border-red-200 rounded-xl font-mono font-black text-red-700 focus:bg-white focus:border-red-600 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
+                  TIPO DE SEDE
+                </label>
+                <input
+                  type="text"
+                  value={formData.anchoBanda || ''}
+                  onChange={(e) => setFormData({ ...formData, anchoBanda: e.target.value })}
+                  placeholder="Tipo 1, Tipo 2..."
+                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 font-semibold focus:border-red-600 outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Fila 4: Control Operativo: ESTADO & Fecha Programada */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 border-t border-slate-200/60">
               <div>
                 <label className="block font-black text-slate-800 mb-1.5 uppercase text-[11px]">
                   ESTADO *
@@ -184,7 +243,6 @@ export default function SedeDetailSubScreen({
                 </span>
               </div>
 
-              {/* Fecha Programada */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5 text-[11px]">
                   FECHA PROGRAMADA
@@ -205,18 +263,26 @@ export default function SedeDetailSubScreen({
               </div>
             </div>
 
+            {/* Fila 5: Coordinador Responsable & Tipo de Visita */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5 text-[11px]">
-                  TÉCNICO RESPONSABLE
+                  COORDINADOR RESPONSABLE
                 </label>
-                <input
-                  type="text"
+                <select
                   value={formData.responsable || ''}
                   onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
-                  placeholder="Ej. Ing. Carlos Mendoza"
-                  className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 focus:border-red-600 outline-none"
-                />
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:border-red-600 outline-none"
+                >
+                  <option value="">Seleccionar Coordinador...</option>
+                  <option value="Rodrigo Romero">Rodrigo Romero (Sector CENTRO)</option>
+                  <option value="Angel Cruz">Angel Cruz (Sector SUR)</option>
+                  <option value="Noemi Rivera">Noemi Rivera (Sector NORTE)</option>
+                  <option value="Miguel Pando">Miguel Pando (Sector SELVA)</option>
+                  {formData.responsable && !['Rodrigo Romero', 'Angel Cruz', 'Noemi Rivera', 'Miguel Pando'].includes(formData.responsable) && (
+                    <option value={formData.responsable}>{formData.responsable}</option>
+                  )}
+                </select>
               </div>
 
               <div>
@@ -235,104 +301,6 @@ export default function SedeDetailSubScreen({
                   <option value="Auditoría">Auditoría / Certificación</option>
                 </select>
               </div>
-            </div>
-          </div>
-
-          {/* SECTOR 2: DATOS DE TELECOMUNICACIONES ON EMPRESAS */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4 shadow-2xs">
-            <span className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
-              <Network className="w-4 h-4 text-red-600" />
-              <span>Infraestructura & Telecomunicaciones (ON Empresas)</span>
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block font-bold text-red-600 mb-1 text-[11px]">
-                  CIRCUITO
-                </label>
-                <input
-                  type="text"
-                  value={formData.circuito || ''}
-                  onChange={(e) => setFormData({ ...formData, circuito: e.target.value })}
-                  placeholder="CIR-ON-..."
-                  className="w-full px-3.5 py-2 bg-red-50/50 border border-red-200 rounded-xl font-mono font-black text-red-700 focus:bg-white focus:border-red-600 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  ANCHO DE BANDA
-                </label>
-                <input
-                  type="text"
-                  value={formData.anchoBanda || ''}
-                  onChange={(e) => setFormData({ ...formData, anchoBanda: e.target.value })}
-                  placeholder="100 Mbps Fibra Óptica"
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:border-red-600 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  IP ROUTER GESTIÓN
-                </label>
-                <input
-                  type="text"
-                  value={formData.ipRouter || ''}
-                  onChange={(e) => setFormData({ ...formData, ipRouter: e.target.value })}
-                  placeholder="10.240.x.x"
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:bg-white focus:border-red-600 outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTOR 3: DATOS INSTITUCIONALES DEL PODER JUDICIAL */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4 shadow-2xs">
-            <span className="font-extrabold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
-              <Building2 className="w-4 h-4 text-slate-700" />
-              <span>Datos Institucionales del Poder Judicial</span>
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  NOMBRE DE LA SEDE JUDICIAL *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.title || ''}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:border-red-600 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  CÓDIGO PJ
-                </label>
-                <input
-                  type="text"
-                  value={formData.codigoSede || ''}
-                  onChange={(e) => setFormData({ ...formData, codigoSede: e.target.value })}
-                  placeholder="PJ-001"
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-slate-900 focus:bg-white focus:border-red-600 outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                CORTE SUPERIOR DE JUSTICIA
-              </label>
-              <input
-                type="text"
-                value={formData.corte || formData.distritoJudicial || ''}
-                onChange={(e) => setFormData({ ...formData, corte: e.target.value, distritoJudicial: e.target.value })}
-                placeholder="Corte Superior de Justicia de..."
-                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:border-red-600 outline-none"
-              />
             </div>
           </div>
 
@@ -426,20 +394,12 @@ export default function SedeDetailSubScreen({
             />
           </div>
 
-          {/* Botón Flotante / Inferior de Guardado */}
-          <div className="pt-2 sticky bottom-0 bg-white border-t border-slate-100 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 transition-colors"
-            >
-              Cerrar Ficha
-            </button>
-
+          {/* Botón Inferior de Guardado */}
+          <div className="pt-3 sticky bottom-0 bg-white border-t border-slate-200 flex items-center justify-end">
             <button
               type="submit"
               disabled={isSaving}
-              className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white font-extrabold rounded-xl shadow-lg shadow-red-600/20 flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-all text-xs"
+              className="w-full sm:w-auto px-8 py-2.5 bg-red-600 hover:bg-red-700 text-white font-extrabold rounded-xl shadow-lg shadow-red-600/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all text-xs"
             >
               {isSaving ? (
                 <>

@@ -1,4 +1,4 @@
-import { SedeItem, SharePointConfig, EstadoSede } from '../types/sede';
+import { SedeItem, SharePointConfig, EstadoSede, COORDINADORES_POR_SECTOR } from '../types/sede';
 import { INITIAL_SEDES } from './mockData';
 
 export const DEFAULT_CONFIG: SharePointConfig = {
@@ -50,9 +50,20 @@ export function normalizeSharePointItem(rawItem: any): SedeItem {
   }
 
   const fechaProgramada = f.field_21 || f.FechaProgramada || f.Fecha_x0020_Programada || f.Fecha || "";
-  const responsable = f.field_22 || f.Responsable || f.AsignadoA || f.Tecnico || "Sin asignar";
   const tipoVisita = f.TipoVisita || f.Tipo_x0020_Visita || "Migración";
   const observaciones = f.field_23 || f.Observaciones || f.Comentarios || f.Notas || "";
+
+  let sector = f.field_6 || f.Sector || f.SECTOR || '';
+  if (!sector && observaciones) {
+    const m = String(observaciones).match(/Sector:\s*([^|]+)/i);
+    if (m) sector = m[1].trim().toUpperCase();
+  }
+  sector = String(sector).trim().toUpperCase();
+
+  let responsable = f.field_22 || f.Responsable || f.AsignadoA || f.Tecnico || '';
+  if (!responsable || responsable === 'Sin asignar') {
+    responsable = COORDINADORES_POR_SECTOR[sector] || 'Sin asignar';
+  }
 
   return {
     id: String(rawItem.id),
@@ -70,6 +81,7 @@ export function normalizeSharePointItem(rawItem: any): SedeItem {
     estado,
     fechaProgramada: fechaProgramada ? String(fechaProgramada).split('T')[0] : '',
     responsable,
+    sector,
     tipoVisita: (['Inspección', 'Mantenimiento', 'Instalación', 'Migración', 'Auditoría'].includes(tipoVisita)
       ? tipoVisita
       : 'Migración') as any,
