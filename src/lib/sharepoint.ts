@@ -17,22 +17,22 @@ export function normalizeSharePointItem(rawItem: any): SedeItem {
   const f = rawItem.fields || {};
 
   // Mapeo con nombres internos reales de SharePoint
-  const title = f.field_4 || f.Title || f.Nombre || f.Sede || f.NombreSede || `Sede #${rawItem.id}`;
-  const corte = f.field_2 || f.Corte || f.DistritoJudicial || f.CorteSuperior || "Corte Superior de Justicia";
-  const codigoSede = f.field_3 || f.CodigoSede || f.CodigoPJ || f.Codigo || f.ID_Sede || `PJ-${rawItem.id}`;
+  const title = String(f.field_4 || f.Title || f.Nombre || f.Sede || f.NombreSede || `Sede #${rawItem.id}`);
+  const corte = String(f.field_2 || f.Corte || f.DistritoJudicial || f.CorteSuperior || "Corte Superior de Justicia");
+  const codigoSede = String(f.field_3 || f.CodigoSede || f.CodigoPJ || f.Codigo || f.ID_Sede || `PJ-${rawItem.id}`);
   const circuito = String(f.field_1 || f.Circuito || f.CircuitoEnlace || `CIR-ON-${rawItem.id}`);
-  const departamento = f.field_9 || f.Departamento || f.Region || f.Ciudad || "Lima";
-  const provincia = f.field_10 || f.Provincia || f.Ciudad || departamento;
-  const distrito = f.field_11 || f.Distrito || '';
-  const direccion = f.field_7 || f.Direccion || f.Ubicacion || f.Address || "Dirección no registrada";
+  const departamento = String(f.field_9 || f.Departamento || f.Region || f.Ciudad || "Lima");
+  const provincia = String(f.field_10 || f.Provincia || f.Ciudad || departamento);
+  const distrito = f.field_11 ? String(f.field_11) : '';
+  const direccion = String(f.field_7 || f.Direccion || f.Ubicacion || f.Address || "Dirección no registrada");
   
-  let coordenadas = f.Coordenadas || '';
+  let coordenadas = typeof f.Coordenadas === 'string' ? f.Coordenadas : '';
   if (f.field_12 !== undefined && f.field_13 !== undefined && f.field_12 !== null && f.field_13 !== null) {
     coordenadas = `${f.field_12}, ${f.field_13}`;
   }
 
-  const ipRouter = f.IP_Router || f.IP || f.IPGestion || "";
-  const anchoBanda = f.field_5 || f.AnchoBanda || f.Velocidad || "Fibra Óptica ON Empresas";
+  const ipRouter = f.IP_Router ? String(f.IP_Router) : (f.IP ? String(f.IP) : (f.IPGestion ? String(f.IPGestion) : ""));
+  const anchoBanda = String(f.field_5 || f.AnchoBanda || f.Velocidad || "Fibra Óptica ON Empresas");
 
   // Mapeo flexible de ESTADO (field_20)
   const rawEstado = f.field_20 || f.Estado || f.ESTADO || f.EstadoSede || "Pendiente";

@@ -36,7 +36,7 @@ export default function SedeDetailSubScreen({
   onClose,
   onSave,
 }: SedeDetailSubScreenProps) {
-  const [formData, setFormData] = useState<SedeItem | null>(null);
+  const [formData, setFormData] = useState<SedeItem | null>(sede ? { ...sede } : null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -47,7 +47,37 @@ export default function SedeDetailSubScreen({
     }
   }, [sede]);
 
-  if (!isOpen || !formData) return null;
+  // Cerrar al presionar la tecla Escape (Hook a nivel superior antes de cualquier return condicional)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  const getStatusBadge = (status?: EstadoSede) => {
+    switch (status) {
+      case 'Pendiente':
+        return 'bg-slate-100 text-slate-700 border-slate-300';
+      case 'Programado':
+        return 'bg-blue-50 text-blue-700 border-blue-300';
+      case 'Validado':
+        return 'bg-purple-50 text-purple-700 border-purple-300';
+      case 'Migrado':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-300';
+      case 'Observado':
+        return 'bg-red-100 text-red-700 border-red-300 animate-pulse';
+      default:
+        return 'bg-slate-100 text-slate-700 border-slate-300';
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,37 +96,8 @@ export default function SedeDetailSubScreen({
     }
   };
 
-  const getStatusBadge = (status: EstadoSede) => {
-    switch (status) {
-      case 'Pendiente':
-        return 'bg-slate-100 text-slate-700 border-slate-300';
-      case 'Programado':
-        return 'bg-blue-50 text-blue-700 border-blue-300';
-      case 'Validado':
-        return 'bg-purple-50 text-purple-700 border-purple-300';
-      case 'Migrado':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-300';
-      case 'Observado':
-        return 'bg-red-100 text-red-700 border-red-300 animate-pulse';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-300';
-    }
-  };
-
-  // Cerrar al presionar la tecla Escape
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  // Retorno condicional estricto DESPUÉS de todos los hooks de React
+  if (!isOpen || !formData) return null;
 
   return (
     <div
@@ -126,14 +127,14 @@ export default function SedeDetailSubScreen({
                 Ficha Técnica de Sede
               </span>
               <h2 className="text-base font-extrabold text-slate-900 leading-tight">
-                {formData.title}
+                {formData.title || 'Sede Judicial'}
               </h2>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider border ${getStatusBadge(formData.estado)}`}>
-              {formData.estado}
+              {formData.estado || 'Pendiente'}
             </span>
             <button
               onClick={onClose}
@@ -301,7 +302,7 @@ export default function SedeDetailSubScreen({
                 <input
                   type="text"
                   required
-                  value={formData.title}
+                  value={formData.title || ''}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:border-red-600 outline-none"
                 />
@@ -389,9 +390,9 @@ export default function SedeDetailSubScreen({
                 <label className="font-bold text-slate-700 text-[11px]">
                   COORDENADAS GPS (LATITUD, LONGITUD)
                 </label>
-                {formData.coordenadas && (
+                {Boolean(typeof formData.coordenadas === 'string' && formData.coordenadas.trim()) && (
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formData.coordenadas)}`}
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formData.coordenadas!.trim())}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-red-600 font-bold hover:underline inline-flex items-center gap-1 text-[11px]"
@@ -403,7 +404,7 @@ export default function SedeDetailSubScreen({
               </div>
               <input
                 type="text"
-                value={formData.coordenadas || ''}
+                value={typeof formData.coordenadas === 'string' ? formData.coordenadas : ''}
                 onChange={(e) => setFormData({ ...formData, coordenadas: e.target.value })}
                 placeholder="-12.05432, -77.03456"
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900 focus:bg-white focus:border-red-600 outline-none"
