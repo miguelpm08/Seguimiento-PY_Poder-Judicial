@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { SedeItem } from '../types/sede';
+import { SedeItem, EstadoSede } from '../types/sede';
 import {
   Building2,
   CalendarCheck,
@@ -11,9 +11,10 @@ import {
   Network,
   Activity,
   MapPin,
-  TrendingUp,
-  Radio,
-  Calendar
+  CheckCheck,
+  Calendar,
+  AlertOctagon,
+  ChevronRight
 } from 'lucide-react';
 
 interface DashboardPageProps {
@@ -23,13 +24,13 @@ interface DashboardPageProps {
 
 export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProps) {
   const total = sedes.length;
-  const operativas = sedes.filter(s => s.estadoOperativo === 'Operativo').length;
-  const mantenimiento = sedes.filter(s => s.estadoOperativo === 'En Mantenimiento').length;
-  const atencion = sedes.filter(s => s.estadoOperativo === 'Requiere Atención').length;
 
-  const programadas = sedes.filter(s => s.estadoProgramacion === 'Programada' || s.estadoProgramacion === 'En Ejecución').length;
-  const pendientes = sedes.filter(s => s.estadoProgramacion === 'Pendiente').length;
-  const atendidas = sedes.filter(s => s.estadoProgramacion === 'Atendida').length;
+  // Conteos por el nuevo ESTADO
+  const pendientes = sedes.filter(s => s.estado === 'Pendiente').length;
+  const programadas = sedes.filter(s => s.estado === 'Programado').length;
+  const validadas = sedes.filter(s => s.estado === 'Validado').length;
+  const migradas = sedes.filter(s => s.estado === 'Migrado').length;
+  const observadas = sedes.filter(s => s.estado === 'Observado').length;
 
   // Agrupación por Región / Departamento
   const sedesPorRegion: Record<string, number> = {};
@@ -40,134 +41,150 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
 
   const sortedRegions = Object.entries(sedesPorRegion).sort((a, b) => b[1] - a[1]);
 
+  // Sedes observadas (con incidente) para atención inmediata
+  const sedesConIncidente = sedes.filter(s => s.estado === 'Observado');
+
   // Próximas visitas programadas
   const proximasVisitas = sedes
     .filter(s => s.fechaProgramada)
     .sort((a, b) => (a.fechaProgramada! > b.fechaProgramada! ? 1 : -1))
-    .slice(0, 5);
+    .slice(0, 6);
 
   return (
     <div className="w-full space-y-6">
       
-      {/* Cabecera de la página */}
+      {/* Cabecera */}
       <div className="flex items-center justify-between">
         <div>
-          <span className="text-[11px] font-extrabold text-red-600 uppercase tracking-widest">
-            Centro de Control & Analítica
+          <span className="text-[11px] font-black text-red-600 uppercase tracking-widest">
+            Centro de Control & Analítica Operativa
           </span>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight mt-0.5">
-            Dashboards Ejecutivos - Sedes PJ
+            Dashboards Ejecutivos de Sedes PJ
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Supervisión integral de infraestructura, telecomunicaciones y programación técnica
+            Métricas del flujo de migración: Pendiente ➔ Programado ➔ Validado ➔ Migrado / Observado
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200">
+        <div className="flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200">
           <Activity className="w-3.5 h-3.5 text-red-600" />
-          <span>Métricas en Tiempo Real</span>
+          <span>Métricas ON Empresas en Vivo</span>
         </div>
       </div>
 
-      {/* Fila 1: KPIs Principales (Tarjetas Blancas con acento Rojo y Negro) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Fila 1: Tarjetas KPI por cada ESTADO */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         
         {/* Total Sedes */}
         <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Total Sedes PJ
+              Total Sedes
             </span>
             <div className="p-2 rounded-xl bg-slate-100 text-slate-900">
               <Building2 className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <span className="text-3xl font-black text-slate-900">{total}</span>
-            <span className="text-xs text-slate-400 block mt-1">
-              Circuitos registrados a nivel nacional
-            </span>
+            <span className="text-[11px] text-slate-400 block mt-1">100% de la red nacional</span>
           </div>
         </div>
 
-        {/* Sedes Operativas */}
+        {/* Pendientes */}
         <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Operatividad de Red
+              Pendientes
             </span>
-            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
-              <Network className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-slate-900">{operativas}</span>
-              <span className="text-xs font-bold text-emerald-600">
-                {total > 0 ? Math.round((operativas / total) * 100) : 0}% activo
-              </span>
-            </div>
-            <span className="text-xs text-slate-400 block mt-1">
-              {mantenimiento + atencion} sedes en mantenimiento o alerta
-            </span>
-          </div>
-        </div>
-
-        {/* Sedes Programadas */}
-        <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Programadas
-            </span>
-            <div className="p-2 rounded-xl bg-red-50 text-red-600">
-              <CalendarCheck className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-red-600">{programadas}</span>
-              <span className="text-xs font-bold text-slate-600">
-                {total > 0 ? Math.round((programadas / total) * 100) : 0}% asignadas
-              </span>
-            </div>
-            <span className="text-xs text-slate-400 block mt-1">
-              Con fecha de visita técnica fijada
-            </span>
-          </div>
-        </div>
-
-        {/* Sedes Pendientes */}
-        <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Por Programar
-            </span>
-            <div className="p-2 rounded-xl bg-amber-50 text-amber-600">
+            <div className="p-2 rounded-xl bg-slate-100 text-slate-600">
               <Clock className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-black text-slate-900">{pendientes}</span>
-              <span className="text-xs font-bold text-amber-600">Prioridad</span>
+              <span className="text-3xl font-black text-slate-700">{pendientes}</span>
+              <span className="text-[11px] font-bold text-slate-500">
+                {total > 0 ? Math.round((pendientes / total) * 100) : 0}%
+              </span>
             </div>
-            <span className="text-xs text-slate-400 block mt-1">
-              Requieren asignación de fecha técnica
+            <span className="text-[11px] text-slate-400 block mt-1">Sin coordinación aún</span>
+          </div>
+        </div>
+
+        {/* Programados & Validados */}
+        <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-blue-600 uppercase tracking-wider">
+              En Proceso
             </span>
+            <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+              <CalendarCheck className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-black text-blue-700">{programadas + validadas}</span>
+              <span className="text-[11px] font-bold text-blue-600">
+                {programadas} Prog / {validadas} Val
+              </span>
+            </div>
+            <span className="text-[11px] text-slate-400 block mt-1">Con fecha o en pruebas</span>
+          </div>
+        </div>
+
+        {/* Migrados (Éxito) */}
+        <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-600 uppercase tracking-wider">
+              Migradas
+            </span>
+            <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-black text-emerald-700">{migradas}</span>
+              <span className="text-[11px] font-bold text-emerald-600">
+                {total > 0 ? Math.round((migradas / total) * 100) : 0}% avance
+              </span>
+            </div>
+            <span className="text-[11px] text-slate-400 block mt-1">En producción activa</span>
+          </div>
+        </div>
+
+        {/* Observados (Alerta) */}
+        <div className="p-5 bg-white border border-red-200 rounded-2xl shadow-xs flex flex-col justify-between bg-red-50/20">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-red-700 uppercase tracking-wider">
+              Observadas
+            </span>
+            <div className="p-2 rounded-xl bg-red-100 text-red-600">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-black text-red-600">{observadas}</span>
+              <span className="text-[11px] font-bold text-red-600">Con Incidente</span>
+            </div>
+            <span className="text-[11px] text-red-500 block mt-1">Requieren atención técnica</span>
           </div>
         </div>
 
       </div>
 
-      {/* Fila 2: Gráficos de Distribución por Región y Estado Operativo */}
+      {/* Fila 2: Distribución por Región y Panel de Alertas de Incidencias */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
-        {/* Distribución de Sedes por Región */}
+        {/* Distribución por Región */}
         <div className="lg:col-span-2 p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 className="font-bold text-slate-900 text-sm">
-                Distribución Geográfica de Sedes por Región
+                Distribución de Sedes por Región
               </h3>
               <p className="text-xs text-slate-400">
                 Presencia de circuitos de telecomunicaciones ON Empresas
@@ -202,76 +219,68 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
           </div>
         </div>
 
-        {/* Estado Operativo y Salud de Sedes */}
-        <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-5">
-          <div className="border-b border-slate-100 pb-3">
-            <h3 className="font-bold text-slate-900 text-sm">
-              Estado Operativo de Sedes
-            </h3>
-            <p className="text-xs text-slate-400">
-              Salud de conectividad y equipamiento
-            </p>
+        {/* Panel de Sedes Observadas (Incidentes Activos) */}
+        <div className="p-6 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <AlertOctagon className="w-4 h-4 text-red-600" />
+                <span>Sedes Observadas (Incidentes)</span>
+              </h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-red-100 text-red-700">
+                {observadas} alertas
+              </span>
+            </div>
+
+            <div className="space-y-2.5 pt-3">
+              {sedesConIncidente.length === 0 ? (
+                <div className="py-8 text-center text-slate-400">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                  <p className="font-bold text-slate-700 text-xs">Sin incidencias registradas</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Todas las sedes operan en flujo normal.</p>
+                </div>
+              ) : (
+                sedesConIncidente.map(sede => (
+                  <div
+                    key={sede.id}
+                    onClick={() => onSelectSede(sede)}
+                    className="p-3 rounded-xl bg-red-50/60 border border-red-200 hover:border-red-400 cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-[10px] text-red-700">{sede.codigoSede}</span>
+                      <span className="text-[10px] text-slate-400">{sede.departamento}</span>
+                    </div>
+                    <p className="font-bold text-slate-900 text-xs mt-1 truncate">{sede.title}</p>
+                    <p className="text-[11px] text-red-700 mt-1 line-clamp-2">
+                      {sede.observaciones || 'Incidente no detallado'}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
-          <div className="space-y-4">
-            {/* Operativas */}
-            <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
-                <span className="font-bold text-slate-900 text-xs">Operativas</span>
-              </div>
-              <span className="font-black text-emerald-700 text-base">{operativas}</span>
-            </div>
-
-            {/* En Mantenimiento */}
-            <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-amber-500"></div>
-                <span className="font-bold text-slate-900 text-xs">En Mantenimiento</span>
-              </div>
-              <span className="font-black text-amber-700 text-base">{mantenimiento}</span>
-            </div>
-
-            {/* Requiere Atención */}
-            <div className="p-3.5 rounded-xl bg-red-50/60 border border-red-200 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-red-600"></div>
-                <span className="font-bold text-slate-900 text-xs">Requiere Atención</span>
-              </div>
-              <span className="font-black text-red-600 text-base">{atencion}</span>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-            <span className="font-bold text-slate-900 block mb-1">
-              Indicador de Cumplimiento (SLA)
-            </span>
-            <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
-              <span>Disponibilidad Promedio</span>
-              <span className="text-emerald-600 font-bold">99.8%</span>
-            </div>
-            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div className="h-full bg-emerald-500 rounded-full w-[99.8%]"></div>
-            </div>
+          <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-400">
+            Haz clic en cualquier sede observada para revisar su ficha en la sub-pantalla.
           </div>
         </div>
 
       </div>
 
-      {/* Fila 3: Próximas Visitas Técnicas Calendarizadas */}
+      {/* Fila 3: Cronograma de Próximas Visitas Técnicas */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
               <Calendar className="w-4 h-4 text-red-600" />
-              <span>Cronograma de Próximas Visitas e Inspecciones</span>
+              <span>Cronograma de Próximas Visitas e Inspecciones Técnicas</span>
             </h3>
             <p className="text-xs text-slate-400">
-              Sedes programadas con fecha próxima en la lista de SharePoint
+              Sedes agendadas en la lista de SharePoint
             </p>
           </div>
           <span className="text-xs font-bold text-red-600">
-            {proximasVisitas.length} en agenda próxima
+            {proximasVisitas.length} programadas en agenda
           </span>
         </div>
 
@@ -287,7 +296,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
                   {sede.fechaProgramada}
                 </span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-white text-slate-700 border border-slate-200">
-                  {sede.tipoVisita || 'Inspección'}
+                  {sede.estado}
                 </span>
               </div>
 
@@ -300,7 +309,10 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
 
               <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-500">
                 <span>Técnico: <strong className="text-slate-800">{sede.responsable || 'Sin asignar'}</strong></span>
-                <span className="font-bold text-red-600 group-hover:underline">Ver ficha &rarr;</span>
+                <span className="font-bold text-red-600 group-hover:underline inline-flex items-center">
+                  <span>Abrir ficha</span>
+                  <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+                </span>
               </div>
             </div>
           ))}

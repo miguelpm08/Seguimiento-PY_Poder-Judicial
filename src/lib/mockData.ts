@@ -14,12 +14,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-12.054321, -77.034567",
     ipRouter: "10.240.12.1",
     anchoBanda: "1 Gbps Fibra Óptica Redundante",
-    estadoOperativo: "Operativo",
+    estado: "Migrado",
     fechaProgramada: "2026-09-22",
-    estadoProgramacion: "Programada",
     responsable: "Ing. Carlos Mendoza",
-    tipoVisita: "Mantenimiento",
-    observaciones: "Revisión preventiva de enlaces primario y secundario ON Empresas en centro de datos.",
+    tipoVisita: "Migración",
+    observaciones: "Migración de circuito principal y de respaldo culminada exitosamente con enlace ON Empresas.",
     lastModified: "2026-09-14T10:30:00Z"
   },
   {
@@ -35,12 +34,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-12.049876, -77.028912",
     ipRouter: "10.240.12.25",
     anchoBanda: "500 Mbps Fibra Óptica",
-    estadoOperativo: "Operativo",
+    estado: "Validado",
     fechaProgramada: "2026-09-24",
-    estadoProgramacion: "Programada",
     responsable: "Lic. Miguel Pando",
     tipoVisita: "Inspección",
-    observaciones: "Inspección técnica de equipamiento CPE para Salas Comerciales y Contenciosas.",
+    observaciones: "Pruebas de latencia y paso de tráfico validadas. Listo para pase a producción.",
     lastModified: "2026-09-13T16:45:00Z"
   },
   {
@@ -56,12 +54,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-16.398912, -71.536789",
     ipRouter: "10.242.10.1",
     anchoBanda: "300 Mbps Fibra Óptica",
-    estadoOperativo: "Operativo",
+    estado: "Programado",
     fechaProgramada: "2026-09-28",
-    estadoProgramacion: "En Ejecución",
     responsable: "Ing. Roberto Quispe",
     tipoVisita: "Instalación",
-    observaciones: "Ampliación de ancho de banda y nuevo switch de distribución ON Empresas.",
+    observaciones: "Instalación física de equipamiento CPE agendada para el 28 de septiembre.",
     lastModified: "2026-09-12T09:15:00Z"
   },
   {
@@ -77,12 +74,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-16.425678, -71.509876",
     ipRouter: "10.242.14.5",
     anchoBanda: "100 Mbps Enlace Principal",
-    estadoOperativo: "Requiere Atención",
+    estado: "Observado",
     fechaProgramada: "2026-10-02",
-    estadoProgramacion: "Pendiente",
     responsable: "Ing. Roberto Quispe",
     tipoVisita: "Mantenimiento",
-    observaciones: "Reporte de fluctuación de potencia óptica en la ODF. Se requiere revisión de empalme.",
+    observaciones: "Incidente detectado: Atenuación óptica elevada en última milla. Se requiere fusión de fibra en mufa.",
     lastModified: "2026-09-11T14:20:00Z"
   },
   {
@@ -98,12 +94,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-8.112345, -79.034567",
     ipRouter: "10.244.08.1",
     anchoBanda: "400 Mbps Fibra Óptica",
-    estadoOperativo: "Operativo",
+    estado: "Migrado",
     fechaProgramada: "2026-09-18",
-    estadoProgramacion: "Atendida",
     responsable: "Tec. Jorge Silva",
-    tipoVisita: "Auditoría",
-    observaciones: "Certificación de latencia y jitter para mesa de partes electrónica completada.",
+    tipoVisita: "Migración",
+    observaciones: "Circuito migrado y operativo al 100%. Acta de conformidad firmada con Corte de La Libertad.",
     lastModified: "2026-09-15T08:00:00Z"
   },
   {
@@ -119,12 +114,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-13.521234, -71.976543",
     ipRouter: "10.246.04.1",
     anchoBanda: "200 Mbps Fibra Óptica",
-    estadoOperativo: "Operativo",
+    estado: "Programado",
     fechaProgramada: "2026-10-05",
-    estadoProgramacion: "Programada",
     responsable: "Ing. Carlos Mendoza",
     tipoVisita: "Inspección",
-    observaciones: "Inspección del rack de comunicaciones y baterías UPS en sala de servidores.",
+    observaciones: "Visita técnica de campo programada para validación de canalizaciones y ductería interna.",
     lastModified: "2026-09-10T11:00:00Z"
   },
   {
@@ -140,12 +134,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-6.772345, -79.845678",
     ipRouter: "10.248.11.12",
     anchoBanda: "150 Mbps Enlace Terrestre",
-    estadoOperativo: "En Mantenimiento",
+    estado: "Observado",
     fechaProgramada: "2026-09-19",
-    estadoProgramacion: "Reprogramada",
     responsable: "Lic. Miguel Pando",
     tipoVisita: "Mantenimiento",
-    observaciones: "Reprogramación por obras civiles en el frontis de la sede. Coordinado con Administración de Corte.",
+    observaciones: "Observación: Refacción en frontis no permite ingreso de personal técnico. Reprogramación coordinada.",
     lastModified: "2026-09-14T17:20:00Z"
   },
   {
@@ -161,12 +154,11 @@ export const INITIAL_SEDES: SedeItem[] = [
     coordenadas: "-5.198765, -80.627890",
     ipRouter: "10.250.02.1",
     anchoBanda: "300 Mbps Fibra Óptica",
-    estadoOperativo: "Operativo",
+    estado: "Pendiente",
     fechaProgramada: "2026-10-10",
-    estadoProgramacion: "Pendiente",
     responsable: "Tec. Jorge Silva",
     tipoVisita: "Inspección",
-    observaciones: "Levantamiento de viabilidad técnica para enlace de respaldo por microondas.",
+    observaciones: "Pendiente de coordinación con Gerencia de Administración Distrital de Piura.",
     lastModified: "2026-09-08T15:10:00Z"
   }
 ];

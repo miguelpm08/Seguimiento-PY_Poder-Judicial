@@ -1,16 +1,16 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { SedeItem, EstadoProgramacion } from '@/types/sede';
+import { SedeItem, EstadoSede } from '@/types/sede';
 import { INITIAL_SEDES } from '@/lib/mockData';
 import LoginScreen from '@/components/LoginScreen';
 import Sidebar from '@/components/Sidebar';
 import SedesTable from '@/components/SedesTable';
 import DashboardPage from '@/components/DashboardPage';
-import EditSedeModal from '@/components/EditSedeModal';
+import SedeDetailSubScreen from '@/components/SedeDetailSubScreen';
 import NewSedeModal from '@/components/NewSedeModal';
 import ConfigTokenModal from '@/components/ConfigTokenModal';
-import { CheckCircle2, AlertCircle, Sparkles, Building2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 
 export default function Home() {
   const [user, setUser] = useState<string | null>(null);
@@ -22,13 +22,15 @@ export default function Home() {
   const [isLiveSharePoint, setIsLiveSharePoint] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
 
-  // Modals state
-  const [editingSede, setEditingSede] = useState<SedeItem | null>(null);
-  const [isEditOpen, setIsEditOpen] = useState<boolean>(false);
+  // Sub-pantalla de detalle de sede seleccionada
+  const [selectedSedeForSubScreen, setSelectedSedeForSubScreen] = useState<SedeItem | null>(null);
+  const [isSubScreenOpen, setIsSubScreenOpen] = useState<boolean>(false);
+
+  // Modals auxiliares
   const [isNewOpen, setIsNewOpen] = useState<boolean>(false);
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
 
-  // Notificación flotante
+  // Notificación flotante (Toast)
   const showNotification = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
     setNotification({ message, type });
     setTimeout(() => {
@@ -47,7 +49,7 @@ export default function Home() {
     setIsLoading(false);
   }, []);
 
-  // Función para consultar SharePoint o Mock Data
+  // Consultar SharePoint o Mock Data
   const loadData = useCallback(async (activeToken: string) => {
     setIsRefreshing(true);
     try {
@@ -118,9 +120,17 @@ export default function Home() {
     }
   };
 
-  // Guardar edición de sede
+  // Abrir sub-pantalla al hacer clic en cualquier sede
+  const handleOpenSedeSubScreen = (sede: SedeItem) => {
+    setSelectedSedeForSubScreen(sede);
+    setIsSubScreenOpen(true);
+  };
+
+  // Guardar edición de sede desde la sub-pantalla
   const handleSaveSede = async (updatedSede: SedeItem) => {
+    // Actualización optimista inmediata en memoria
     setSedes(prev => prev.map(s => s.id === updatedSede.id ? updatedSede : s));
+    setSelectedSedeForSubScreen(updatedSede);
 
     try {
       await fetch('/api/sharepoint', {
@@ -129,7 +139,24 @@ export default function Home() {
         body: JSON.stringify({
           token,
           itemId: updatedSede.id,
-          fields: updatedSede,
+          fields: {
+            title: updatedSede.title,
+            codigoSede: updatedSede.codigoSede,
+            corte: updatedSede.corte,
+            distritoJudicial: updatedSede.distritoJudicial,
+            circuito: updatedSede.circuito,
+            departamento: updatedSede.departamento,
+            provincia: updatedSede.provincia,
+            direccion: updatedSede.direccion,
+            coordenadas: updatedSede.coordenadas,
+            ipRouter: updatedSede.ipRouter,
+            anchoBanda: updatedSede.anchoBanda,
+            estado: updatedSede.estado,
+            fechaProgramada: updatedSede.fechaProgramada,
+            responsable: updatedSede.responsable,
+            tipoVisita: updatedSede.tipoVisita,
+            observaciones: updatedSede.observaciones,
+          },
         }),
       });
       showNotification(`Sede "${updatedSede.title}" guardada correctamente en SharePoint.`, 'success');
@@ -153,11 +180,10 @@ export default function Home() {
       provincia: newSedeData.provincia,
       direccion: newSedeData.direccion,
       coordenadas: newSedeData.coordenadas,
-      estadoOperativo: newSedeData.estadoOperativo || 'Operativo',
+      estado: newSedeData.estado || 'Pendiente',
       fechaProgramada: newSedeData.fechaProgramada,
-      estadoProgramacion: newSedeData.estadoProgramacion || 'Pendiente',
       responsable: newSedeData.responsable,
-      tipoVisita: newSedeData.tipoVisita || 'Inspección',
+      tipoVisita: newSedeData.tipoVisita || 'Migración',
       observaciones: newSedeData.observaciones,
     };
 
@@ -183,15 +209,6 @@ export default function Home() {
     }
   };
 
-  // Cambio rápido de estado
-  const handleQuickStatusChange = async (sedeId: string, newStatus: EstadoProgramacion) => {
-    const sede = sedes.find(s => s.id === sedeId);
-    if (!sede) return;
-
-    const updated = { ...sede, estadoProgramacion: newStatus };
-    handleSaveSede(updated);
-  };
-
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-red-600">
@@ -200,7 +217,6 @@ export default function Home() {
     );
   }
 
-  // Pantalla de Inicio de Sesión (Miguel / Miguel1234)
   if (!user) {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   }
@@ -208,7 +224,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-50 flex font-sans selection:bg-red-600 selection:text-white">
       
-      {/* 1. Sidebar a la izquierda para selección de páginas (Estilo ON Empresas) */}
+      {/* 1. Sidebar a la izquierda para navegación entre Sedes y Dashboards */}
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -220,10 +236,10 @@ export default function Home() {
         isLiveSharePoint={isLiveSharePoint}
       />
 
-      {/* 2. Área de Contenido Principal (Usa TODO el ancho para Escritorio) */}
+      {/* 2. Área de Contenido Principal (Usa TODO el ancho disponible) */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         
-        {/* Barra superior de estado y bienvenida para escritorio */}
+        {/* Barra superior */}
         <header className="h-16 bg-white border-b border-slate-200 px-6 sm:px-8 flex items-center justify-between sticky top-0 z-20 shadow-2xs">
           <div className="flex items-center gap-3">
             <h2 className="text-sm font-black text-slate-900 uppercase tracking-wide">
@@ -231,7 +247,7 @@ export default function Home() {
             </h2>
             <span className="text-slate-300">|</span>
             <span className="text-xs text-slate-500 font-medium hidden md:inline">
-              ON Empresas • Telecomunicaciones Poder Judicial
+              ON Empresas • Telecomunicaciones Poder Judicial del Perú
             </span>
           </div>
 
@@ -270,25 +286,18 @@ export default function Home() {
           </div>
         )}
 
-        {/* Vista dinámica: Lista de Sedes (Página única de tabla) o Dashboards */}
+        {/* Vista dinámica: Lista de Sedes en página única o Dashboards */}
         <main className="flex-1 w-full px-6 sm:px-8 py-6">
           {activeTab === 'sedes' ? (
             <SedesTable
               sedes={sedes}
-              onEditSede={(sede) => {
-                setEditingSede(sede);
-                setIsEditOpen(true);
-              }}
+              onSelectSede={handleOpenSedeSubScreen}
               onNewSede={() => setIsNewOpen(true)}
-              onQuickStatusChange={handleQuickStatusChange}
             />
           ) : (
             <DashboardPage
               sedes={sedes}
-              onSelectSede={(sede) => {
-                setEditingSede(sede);
-                setIsEditOpen(true);
-              }}
+              onSelectSede={handleOpenSedeSubScreen}
             />
           )}
         </main>
@@ -301,13 +310,13 @@ export default function Home() {
 
       </div>
 
-      {/* Modal Editar / Programar Sede */}
-      <EditSedeModal
-        sede={editingSede}
-        isOpen={isEditOpen}
+      {/* 3. Sub-pantalla Lateral de Detalle y Edición de Sede (Requerimiento 1) */}
+      <SedeDetailSubScreen
+        sede={selectedSedeForSubScreen}
+        isOpen={isSubScreenOpen}
         onClose={() => {
-          setIsEditOpen(false);
-          setEditingSede(null);
+          setIsSubScreenOpen(false);
+          setSelectedSedeForSubScreen(null);
         }}
         onSave={handleSaveSede}
       />

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { SedeItem, EstadoOperativo, EstadoProgramacion } from '../types/sede';
+import { SedeItem, EstadoSede } from '../types/sede';
 import { X, PlusCircle, CheckCircle } from 'lucide-react';
 import { DEPARTAMENTOS_PERU } from '../lib/mockData';
 
@@ -24,11 +24,10 @@ export default function NewSedeModal({
   const [provincia, setProvincia] = useState('');
   const [direccion, setDireccion] = useState('');
   const [coordenadas, setCoordenadas] = useState('');
-  const [estadoOperativo, setEstadoOperativo] = useState<EstadoOperativo>('Operativo');
+  const [estado, setEstado] = useState<EstadoSede>('Pendiente');
   const [fechaProgramada, setFechaProgramada] = useState('');
-  const [estadoProgramacion, setEstadoProgramacion] = useState<EstadoProgramacion>('Pendiente');
   const [responsable, setResponsable] = useState('');
-  const [tipoVisita, setTipoVisita] = useState<'Inspección' | 'Mantenimiento' | 'Instalación' | 'Auditoría'>('Inspección');
+  const [tipoVisita, setTipoVisita] = useState<'Inspección' | 'Mantenimiento' | 'Instalación' | 'Migración' | 'Auditoría'>('Migración');
   const [observaciones, setObservaciones] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,9 +51,8 @@ export default function NewSedeModal({
         provincia: provincia || departamento,
         direccion,
         coordenadas,
-        estadoOperativo,
+        estado: fechaProgramada && estado === 'Pendiente' ? 'Programado' : estado,
         fechaProgramada,
-        estadoProgramacion: fechaProgramada && estadoProgramacion === 'Pendiente' ? 'Programada' : estadoProgramacion,
         responsable,
         tipoVisita,
         observaciones,
@@ -158,7 +156,24 @@ export default function NewSedeModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                ESTADO INICIAL
+              </label>
+              <select
+                value={estado}
+                onChange={(e) => setEstado(e.target.value as EstadoSede)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-bold focus:bg-white focus:border-red-600 outline-none"
+              >
+                <option value="Pendiente">Pendiente</option>
+                <option value="Programado">Programado</option>
+                <option value="Validado">Validado</option>
+                <option value="Migrado">Migrado</option>
+                <option value="Observado">Observado</option>
+              </select>
+            </div>
+
             <div>
               <label className="block font-bold text-slate-700 mb-1">
                 Dirección
@@ -174,7 +189,7 @@ export default function NewSedeModal({
 
             <div>
               <label className="block font-bold text-slate-700 mb-1">
-                Coordenadas GPS (Lat, Long)
+                Coordenadas GPS
               </label>
               <input
                 type="text"

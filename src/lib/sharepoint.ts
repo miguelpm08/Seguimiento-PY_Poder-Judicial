@@ -1,4 +1,4 @@
-import { SedeItem, SharePointConfig } from '../types/sede';
+import { SedeItem, SharePointConfig, EstadoSede } from '../types/sede';
 import { INITIAL_SEDES } from './mockData';
 
 export const DEFAULT_CONFIG: SharePointConfig = {
@@ -7,13 +7,14 @@ export const DEFAULT_CONFIG: SharePointConfig = {
   useSampleData: true,
 };
 
+const VALID_ESTADOS: EstadoSede[] = ['Pendiente', 'Programado', 'Validado', 'Migrado', 'Observado'];
+
 /**
  * Normaliza un elemento retornado por Microsoft Graph API
  */
 export function normalizeSharePointItem(rawItem: any): SedeItem {
   const f = rawItem.fields || {};
 
-  // Mapeo flexible de columnas para adaptarse a cualquier estructura en SharePoint
   const title = f.Title || f.Nombre || f.Sede || f.NombreSede || `Sede #${rawItem.id}`;
   const corte = f.Corte || f.DistritoJudicial || f.CorteSuperior || "Corte Superior de Justicia";
   const codigoSede = f.CodigoSede || f.CodigoPJ || f.Codigo || f.ID_Sede || `PJ-${rawItem.id}`;
@@ -25,20 +26,29 @@ export function normalizeSharePointItem(rawItem: any): SedeItem {
   const ipRouter = f.IP_Router || f.IP || f.IPGestion || "";
   const anchoBanda = f.AnchoBanda || f.Velocidad || f.Capacidad || "100 Mbps FO";
 
-  const estadoOperativo = f.EstadoOperativo || f.Estado || f.Status || "Operativo";
+  // Mapeo flexible de ESTADO
+  const rawEstado = f.Estado || f.ESTADO || f.EstadoSede || f.EstadoOperativo || f.EstadoProgramacion || "Pendiente";
+  let estado: EstadoSede = 'Pendiente';
+  if (VALID_ESTADOS.includes(rawEstado as EstadoSede)) {
+    estado = rawEstado as EstadoSede;
+  } else if (rawEstado === 'Operativo' || rawEstado === 'Atendida') {
+    estado = 'Migrado';
+  } else if (rawEstado === 'Programada') {
+    estado = 'Programado';
+  } else if (rawEstado === 'Requiere Atención' || rawEstado === 'En Mantenimiento') {
+    estado = 'Observado';
+  }
+
   const fechaProgramada = f.FechaProgramada || f.Fecha_x0020_Programada || f.Fecha || "";
-  const estadoProgramacion = f.EstadoProgramacion || f.Estado_x0020_Programacion || (fechaProgramada ? "Programada" : "Pendiente");
   const responsable = f.Responsable || f.AsignadoA || f.Tecnico || "Sin asignar";
-  const tipoVisita = f.TipoVisita || f.Tipo_x0020_Visita || "Inspección";
+  const tipoVisita = f.TipoVisita || f.Tipo_x0020_Visita || "Migración";
   const observaciones = f.Observaciones || f.Comentarios || f.Notas || "";
 
-  // Guardar campos adicionales para permitir columnas dinámicas futuras
   const standardKeys = [
     'Title', 'Nombre', 'Sede', 'Departamento', 'Region', 'CodigoSede', 'Codigo',
     'Provincia', 'Direccion', 'DistritoJudicial', 'Corte', 'Circuito', 'Coordenadas',
-    'EstadoOperativo', 'Estado', 'FechaProgramada', 'EstadoProgramacion', 'Responsable',
-    'TipoVisita', 'Observaciones', 'id', 'ContentType', 'Modified', 'Created',
-    'AuthorLookupId', 'EditorLookupId', '_UIRefCount'
+    'Estado', 'ESTADO', 'FechaProgramada', 'Responsable', 'TipoVisita', 'Observaciones',
+    'id', 'ContentType', 'Modified', 'Created', 'AuthorLookupId', 'EditorLookupId', '_UIRefCount'
   ];
   
   const extraFields: Record<string, any> = {};
@@ -61,26 +71,18 @@ export function normalizeSharePointItem(rawItem: any): SedeItem {
     coordenadas,
     ipRouter,
     anchoBanda,
-    estadoOperativo: (['Operativo', 'En Mantenimiento', 'Requiere Atención', 'Inactivo'].includes(estadoOperativo) 
-      ? estadoOperativo 
-      : 'Operativo') as any,
+    estado,
     fechaProgramada: fechaProgramada ? fechaProgramada.split('T')[0] : '',
-    estadoProgramacion: (['Pendiente', 'Programada', 'En Ejecución', 'Atendida', 'Reprogramada'].includes(estadoProgramacion)
-      ? estadoProgramacion
-      : 'Pendiente') as any,
     responsable,
-    tipoVisita: (['Inspección', 'Mantenimiento', 'Instalación', 'Auditoría'].includes(tipoVisita)
+    tipoVisita: (['Inspección', 'Mantenimiento', 'Instalación', 'Migración', 'Auditoría'].includes(tipoVisita)
       ? tipoVisita
-      : 'Inspección') as any,
+      : 'Migración') as any,
     observaciones,
     extraFields,
     lastModified: rawItem.lastModifiedDateTime || f.Modified,
   };
 }
 
-/**
- * Consulta la lista en Microsoft Graph API
- */
 export async function getSedesFromSharePoint(token: string, config: Partial<SharePointConfig> = {}): Promise<{
   success: boolean;
   sedes: SedeItem[];

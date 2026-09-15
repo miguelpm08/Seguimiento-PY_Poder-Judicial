@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { SedeItem } from '../types/sede';
-import { Building, CalendarCheck, Clock, CheckCircle2 } from 'lucide-react';
+import { Building, CalendarCheck, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 interface KPICardsProps {
   sedes: SedeItem[];
@@ -10,9 +10,10 @@ interface KPICardsProps {
 
 export default function KPICards({ sedes }: KPICardsProps) {
   const totalSedes = sedes.length;
-  const programadas = sedes.filter(s => s.estadoProgramacion === 'Programada' || s.estadoProgramacion === 'En Ejecución').length;
-  const pendientes = sedes.filter(s => s.estadoProgramacion === 'Pendiente').length;
-  const atendidas = sedes.filter(s => s.estadoProgramacion === 'Atendida').length;
+  const migradas = sedes.filter(s => s.estado === 'Migrado').length;
+  const programadas = sedes.filter(s => s.estado === 'Programado' || s.estado === 'Validado').length;
+  const pendientes = sedes.filter(s => s.estado === 'Pendiente').length;
+  const observadas = sedes.filter(s => s.estado === 'Observado').length;
 
   const cards = [
     {
@@ -20,40 +21,32 @@ export default function KPICards({ sedes }: KPICardsProps) {
       value: totalSedes,
       subtitle: "Registradas a nivel nacional",
       icon: Building,
-      color: "from-blue-500/20 to-blue-600/5",
-      border: "border-blue-500/30",
-      text: "text-blue-400",
+      color: "bg-slate-50 border-slate-200 text-slate-900",
       badge: "Base de Datos",
     },
     {
-      label: "Sedes Programadas",
-      value: programadas,
-      subtitle: "Con fecha y técnico asignado",
-      icon: CalendarCheck,
-      color: "from-amber-500/20 to-amber-600/5",
-      border: "border-amber-500/30",
-      text: "text-amber-400",
-      badge: `${totalSedes > 0 ? Math.round((programadas / totalSedes) * 100) : 0}% del total`,
-    },
-    {
-      label: "Pendientes por Programar",
-      value: pendientes,
-      subtitle: "Requieren asignación de fecha",
-      icon: Clock,
-      color: "from-rose-500/20 to-rose-600/5",
-      border: "border-rose-500/30",
-      text: "text-rose-400",
-      badge: "Prioridad",
-    },
-    {
-      label: "Sedes Atendidas",
-      value: atendidas,
-      subtitle: "Inspecciones o visitas culminadas",
+      label: "Sedes Migradas",
+      value: migradas,
+      subtitle: "En producción con ON Empresas",
       icon: CheckCircle2,
-      color: "from-emerald-500/20 to-emerald-600/5",
-      border: "border-emerald-500/30",
-      text: "text-emerald-400",
-      badge: "Completadas",
+      color: "bg-emerald-50/60 border-emerald-200 text-emerald-700",
+      badge: `${totalSedes > 0 ? Math.round((migradas / totalSedes) * 100) : 0}%`,
+    },
+    {
+      label: "En Proceso",
+      value: programadas,
+      subtitle: "Programadas o en validación",
+      icon: CalendarCheck,
+      color: "bg-blue-50/60 border-blue-200 text-blue-700",
+      badge: "Activas",
+    },
+    {
+      label: "Observadas",
+      value: observadas,
+      subtitle: "Con incidentes o alertas",
+      icon: AlertTriangle,
+      color: "bg-red-50/60 border-red-200 text-red-700",
+      badge: "Prioridad",
     },
   ];
 
@@ -64,23 +57,23 @@ export default function KPICards({ sedes }: KPICardsProps) {
         return (
           <div
             key={idx}
-            className={`p-5 rounded-2xl bg-gradient-to-br ${card.color} bg-slate-900/60 border ${card.border} backdrop-blur-sm shadow-lg flex flex-col justify-between transition-all hover:scale-[1.01]`}
+            className={`p-5 rounded-2xl bg-white border ${card.color} shadow-xs flex flex-col justify-between`}
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 {card.label}
               </span>
-              <div className={`p-2 rounded-xl bg-slate-800/80 ${card.text}`}>
+              <div className="p-2 rounded-xl bg-white shadow-2xs">
                 <Icon className="w-5 h-5" />
               </div>
             </div>
 
             <div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-extrabold text-white tracking-tight">
+                <span className="text-3xl font-black text-slate-900 tracking-tight">
                   {card.value}
                 </span>
-                <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold bg-slate-800 ${card.text} border border-slate-700`}>
+                <span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border border-slate-200">
                   {card.badge}
                 </span>
               </div>
