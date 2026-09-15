@@ -83,10 +83,32 @@ export default function SedeDetailSubScreen({
     }
   };
 
+  // Cerrar al presionar la tecla Escape
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-fadeIn">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-fadeIn cursor-pointer"
+      title="Haz clic en el área sombreada izquierda para cerrar"
+    >
       {/* Sub-pantalla Lateral (Slide-Over Panel de Alto Rendimiento para Escritorio) */}
-      <div className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 transform transition-transform duration-300 ease-out">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 transform transition-transform duration-300 ease-out cursor-default"
+      >
         
         {/* Cabecera de la Sub-pantalla */}
         <div className="p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
