@@ -49,7 +49,7 @@ export default function Home() {
     setIsLoading(false);
   }, []);
 
-  // Consultar SharePoint o Mock Data
+  // Consultar SharePoint o Mock Data con soporte de persistencia local
   const loadData = useCallback(async (activeToken: string) => {
     setIsRefreshing(true);
     try {
@@ -57,19 +57,40 @@ export default function Home() {
       const res = await fetch(`/api/sharepoint${query}`);
       const data = await res.json();
 
+      let baseSedes = INITIAL_SEDES;
+      let isSharePoint = false;
       if (data.success && data.sedes) {
-        setSedes(data.sedes);
-        setIsLiveSharePoint(data.source === 'sharepoint');
-        if (data.source === 'sharepoint') {
-          showNotification('Sedes sincronizadas en vivo con SharePoint List', 'success');
+        baseSedes = data.sedes;
+        isSharePoint = data.source === 'sharepoint';
+      }
+
+      // Fusionar con ediciones locales persistidas para nunca perder cambios
+      try {
+        const rawEdits = typeof window !== 'undefined' ? localStorage.getItem('pj_local_edits') : null;
+        if (rawEdits) {
+          const editsMap: Record<string, SedeItem> = JSON.parse(rawEdits);
+          baseSedes = baseSedes.map(s => editsMap[s.id] ? { ...s, ...editsMap[s.id] } : s);
         }
-      } else {
-        setSedes(INITIAL_SEDES);
-        setIsLiveSharePoint(false);
+      } catch (e) {
+        console.warn('Error al aplicar ediciones locales:', e);
+      }
+
+      setSedes(baseSedes);
+      setIsLiveSharePoint(isSharePoint);
+      if (isSharePoint) {
+        showNotification('Sedes sincronizadas en vivo con SharePoint List', 'success');
       }
     } catch (err) {
       console.error(err);
-      setSedes(INITIAL_SEDES);
+      let fallbackSedes = INITIAL_SEDES;
+      try {
+        const rawEdits = typeof window !== 'undefined' ? localStorage.getItem('pj_local_edits') : null;
+        if (rawEdits) {
+          const editsMap: Record<string, SedeItem> = JSON.parse(rawEdits);
+          fallbackSedes = fallbackSedes.map(s => editsMap[s.id] ? { ...s, ...editsMap[s.id] } : s);
+        }
+      } catch (e) {}
+      setSedes(fallbackSedes);
       setIsLiveSharePoint(false);
     } finally {
       setIsRefreshing(false);
@@ -128,10 +149,23 @@ export default function Home() {
 
   // Guardar edición de sede desde la sub-pantalla
   const handleSaveSede = async (updatedSede: SedeItem) => {
-    // Actualización optimista inmediata en memoria
+    // 1. Actualización optimista inmediata en memoria
     setSedes(prev => prev.map(s => s.id === updatedSede.id ? updatedSede : s));
     setSelectedSedeForSubScreen(updatedSede);
 
+    // 2. Guardar en almacenamiento persistente local para no perder cambios nunca
+    try {
+      if (typeof window !== 'undefined') {
+        const rawEdits = localStorage.getItem('pj_local_edits');
+        const editsMap: Record<string, SedeItem> = rawEdits ? JSON.parse(rawEdits) : {};
+        editsMap[updatedSede.id] = updatedSede;
+        localStorage.setItem('pj_local_edits', JSON.stringify(editsMap));
+      }
+    } catch (err) {
+      console.warn('Error guardando en localStorage:', err);
+    }
+
+    // 3. Sincronizar en SharePoint Online vía Microsoft Graph
     try {
       await fetch('/api/sharepoint', {
         method: 'PATCH',
@@ -159,10 +193,10 @@ export default function Home() {
           },
         }),
       });
-      showNotification(`Sede "${updatedSede.title}" guardada correctamente en SharePoint.`, 'success');
+      showNotification(`Sede "${updatedSede.title}" guardada correctamente.`, 'success');
     } catch (e) {
       console.error(e);
-      showNotification('Error al sincronizar con SharePoint', 'error');
+      showNotification('Guardado localmente. Pendiente de sincronizar con SharePoint.', 'info');
     }
   };
 
