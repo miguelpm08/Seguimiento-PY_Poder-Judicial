@@ -11,7 +11,8 @@ import {
   Save,
   Coins,
   Copy,
-  Check
+  Check,
+  AlertTriangle
 } from 'lucide-react';
 import { DEPARTAMENTOS_PERU } from '../lib/mockData';
 import { formatMRC, getMRCForSede } from '../lib/mrcData';
@@ -33,6 +34,7 @@ export default function SedeDetailSubScreen({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [showUnsavedModal, setShowUnsavedModal] = useState(false);
 
   const handleCopy = (text: string, fieldKey: string) => {
     if (!text) return;
@@ -47,14 +49,88 @@ export default function SedeDetailSubScreen({
     if (sede) {
       setFormData({ ...sede });
       setSaveSuccess(false);
+      setShowUnsavedModal(false);
     }
   }, [sede]);
 
-  // Cerrar al presionar la tecla Escape (Hook a nivel superior antes de cualquier return condicional)
+  // Verificar si hay cambios sin guardar respecto a los datos originales de la sede
+  const checkHasChanges = () => {
+    if (!sede || !formData) return false;
+    const sEstado = sede.estado || 'Pendiente';
+    const fEstado = formData.estado || 'Pendiente';
+    const sFecha = sede.fechaProgramada || '';
+    const fFecha = formData.fechaProgramada || '';
+    const sResp = sede.responsable || '';
+    const fResp = formData.responsable || '';
+    const sTipo = sede.tipoVisita || 'Migración';
+    const fTipo = formData.tipoVisita || 'Migración';
+    const sDir = (sede.direccion || '').trim();
+    const fDir = (formData.direccion || '').trim();
+    const sCoord = typeof sede.coordenadas === 'string' ? sede.coordenadas.trim() : '';
+    const fCoord = typeof formData.coordenadas === 'string' ? formData.coordenadas.trim() : '';
+    const sObs = (sede.observaciones || '').trim();
+    const fObs = (formData.observaciones || '').trim();
+
+    return (
+      sEstado !== fEstado ||
+      sFecha !== fFecha ||
+      sResp !== fResp ||
+      sTipo !== fTipo ||
+      sDir !== fDir ||
+      sCoord !== fCoord ||
+      sObs !== fObs
+    );
+  };
+
+  // Manejador de solicitud de cierre
+  const handleRequestClose = () => {
+    if (checkHasChanges()) {
+      setShowUnsavedModal(true);
+    } else {
+      onClose();
+    }
+  };
+
+  // Guardar cambios y luego salir
+  const handleSaveAndExit = async () => {
+    if (!formData) return;
+    setIsSaving(true);
+    try {
+      await onSave(formData);
+      setShowUnsavedModal(false);
+      onClose();
+    } catch (err) {
+      alert('Error al guardar los cambios');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Descartar cambios y salir
+  const handleDiscardAndExit = () => {
+    if (sede) {
+      setFormData({ ...sede });
+    }
+    setShowUnsavedModal(false);
+    onClose();
+  };
+
+  // Cancelar y continuar editando
+  const handleCancelExit = () => {
+    setShowUnsavedModal(false);
+  };
+
+  // Cerrar o consultar al presionar la tecla Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        if (showUnsavedModal) {
+          setShowUnsavedModal(false);
+        } else if (checkHasChanges()) {
+          setShowUnsavedModal(true);
+        } else {
+          onClose();
+        }
       }
     };
     if (isOpen) {
@@ -63,7 +139,7 @@ export default function SedeDetailSubScreen({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, formData, sede, showUnsavedModal]);
 
   const getStatusBadge = (status?: EstadoSede) => {
     switch (status) {
@@ -104,7 +180,7 @@ export default function SedeDetailSubScreen({
 
   return (
     <div
-      onClick={onClose}
+      onClick={handleRequestClose}
       className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-fadeIn cursor-pointer"
       title="Haz clic en el área sombreada izquierda para cerrar"
     >
@@ -118,7 +194,7 @@ export default function SedeDetailSubScreen({
         <div className="p-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={onClose}
+              onClick={handleRequestClose}
               className="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-bold"
               title="Volver a la lista"
             >
@@ -585,8 +661,16 @@ export default function SedeDetailSubScreen({
             />
           </div>
 
-          {/* Botón Inferior de Guardado */}
-          <div className="pt-3 sticky bottom-0 bg-white border-t border-slate-200 flex items-center justify-end">
+          {/* Botón Inferior de Guardado & Cerrar */}
+          <div className="pt-3 sticky bottom-0 bg-white border-t border-slate-200 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={handleRequestClose}
+              disabled={isSaving}
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              Cerrar
+            </button>
             <button
               type="submit"
               disabled={isSaving}
@@ -614,6 +698,77 @@ export default function SedeDetailSubScreen({
         </form>
 
       </div>
+
+      {/* Recuadro Modal de Confirmación: Cambios sin Guardar */}
+      {showUnsavedModal && (
+        <div
+          className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowUnsavedModal(false);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-center animate-scaleUp cursor-default"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-4 border border-amber-200 shadow-xs">
+              <AlertTriangle className="w-7 h-7" />
+            </div>
+
+            <h3 className="text-base font-black text-slate-900 mb-2">
+              ¿Deseas guardar los cambios antes de salir?
+            </h3>
+
+            <p className="text-xs text-slate-600 mb-6 leading-relaxed">
+              Has realizado modificaciones en la ficha técnica de <strong className="text-slate-900">{formData.title}</strong> que aún no han sido guardadas.
+            </p>
+
+            <div className="flex flex-col gap-2.5">
+              {/* Botón 1: Guardar cambios y salir */}
+              <button
+                type="button"
+                onClick={handleSaveAndExit}
+                disabled={isSaving}
+                className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-600/20 cursor-pointer transition-all disabled:opacity-50"
+              >
+                {isSaving ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    <span>Guardando y saliendo...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Guardar cambios</span>
+                  </>
+                )}
+              </button>
+
+              {/* Botón 2: Salir sin guardar */}
+              <button
+                type="button"
+                onClick={handleDiscardAndExit}
+                disabled={isSaving}
+                className="w-full py-2.5 px-4 bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-700 font-bold rounded-xl text-xs border border-slate-200 hover:border-red-200 transition-colors cursor-pointer"
+              >
+                Salir sin guardar
+              </button>
+
+              {/* Botón 3: Cancelar / Seguir editando */}
+              <button
+                type="button"
+                onClick={handleCancelExit}
+                disabled={isSaving}
+                className="w-full py-2 text-slate-400 hover:text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+              >
+                Cancelar y continuar editando
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
