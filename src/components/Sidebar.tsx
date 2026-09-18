@@ -33,16 +33,16 @@ export default function Sidebar({
       
       {/* Cabecera / Identidad ON Empresas Oficial & PJ */}
       <div>
-        <div className="p-4 border-b border-white/15">
+        <div className="p-3.5 border-b border-white/15">
           {/* Tarjeta Ejecutiva Blanca con el Logo de ON Empresas y Título */}
-          <div className="bg-white rounded-2xl p-4 shadow-lg shadow-black/15 border border-white/40 flex flex-col items-center justify-center">
+          <div className="bg-white rounded-xl p-4 shadow-lg shadow-black/15 border border-white/40 flex flex-col items-center justify-center">
             <img
               src="/logo-on-empresas.png"
               alt="ON Empresas"
-              className="h-10 w-auto object-contain"
+              className="h-14 w-auto max-w-full object-contain"
             />
             <div className="w-full mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-center">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-800 text-center">
+              <span className="text-[10.5px] font-black uppercase tracking-wider text-slate-800 text-center">
                 PROYECTO PODER JUDICIAL
               </span>
             </div>

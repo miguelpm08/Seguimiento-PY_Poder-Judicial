@@ -38,11 +38,11 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         
         {/* Logo / Cabecera ON EMPRESAS & Poder Judicial */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center p-3.5 bg-white rounded-2xl shadow-md border border-slate-200/80 mb-3">
+          <div className="inline-flex items-center justify-center p-4 bg-white rounded-xl shadow-md border border-slate-200/80 mb-3">
             <img
               src="/logo-on-empresas.png"
               alt="ON Empresas"
-              className="h-12 w-auto object-contain"
+              className="h-14 w-auto object-contain"
             />
           </div>
 
