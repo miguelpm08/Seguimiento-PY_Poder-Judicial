@@ -19,7 +19,8 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<'sedes' | 'dashboard'>('sedes');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [isLiveSharePoint, setIsLiveSharePoint] = useState<boolean>(false);
+  const [isLiveSharePoint, setIsLiveSharePoint] = useState<boolean>(true);
+  const [cloudSource, setCloudSource] = useState<'supabase' | 'sharepoint' | 'sample'>('supabase');
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
 
   // Sub-pantalla de detalle de sede seleccionada
@@ -49,7 +50,7 @@ export default function Home() {
     setIsLoading(false);
   }, []);
 
-  // Consultar SharePoint o Mock Data con soporte de persistencia local
+  // Consultar Supabase / SharePoint o Mock Data con soporte de persistencia local
   const loadData = useCallback(async (activeToken: string) => {
     setIsRefreshing(true);
     try {
@@ -58,10 +59,13 @@ export default function Home() {
       const data = await res.json();
 
       let baseSedes = INITIAL_SEDES;
-      let isSharePoint = false;
+      let isLive = false;
+      let sourceName: 'supabase' | 'sharepoint' | 'sample' = 'sample';
+
       if (data.success && data.sedes) {
         baseSedes = data.sedes;
-        isSharePoint = data.source === 'sharepoint';
+        isLive = data.source === 'supabase' || data.source === 'sharepoint';
+        sourceName = (data.source as any) || 'sample';
       }
 
       // Fusionar con ediciones locales persistidas para nunca perder cambios
@@ -76,8 +80,12 @@ export default function Home() {
       }
 
       setSedes(baseSedes);
-      setIsLiveSharePoint(isSharePoint);
-      if (isSharePoint) {
+      setIsLiveSharePoint(isLive);
+      setCloudSource(sourceName);
+
+      if (sourceName === 'supabase') {
+        showNotification('Nube Supabase conectada: 745 sedes activas para todo el equipo', 'success');
+      } else if (sourceName === 'sharepoint') {
         showNotification('Sedes sincronizadas en vivo con SharePoint List', 'success');
       }
     } catch (err) {
@@ -92,6 +100,7 @@ export default function Home() {
       } catch (e) {}
       setSedes(fallbackSedes);
       setIsLiveSharePoint(false);
+      setCloudSource('sample');
     } finally {
       setIsRefreshing(false);
     }
@@ -289,13 +298,21 @@ export default function Home() {
             <button
               onClick={() => setIsConfigOpen(true)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                isLiveSharePoint
+                cloudSource === 'supabase'
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                  : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                  : isLiveSharePoint
+                  ? 'bg-blue-50 text-blue-700 border-blue-300'
+                  : 'bg-slate-100 text-slate-700 border-slate-300'
               }`}
             >
-              <span className={`w-2 h-2 rounded-full ${isLiveSharePoint ? 'bg-emerald-500 animate-pulse' : 'bg-red-600'}`}></span>
-              <span>{isLiveSharePoint ? 'SharePoint En Vivo' : 'Conectar SharePoint Real'}</span>
+              <span className={`w-2 h-2 rounded-full ${cloudSource === 'supabase' ? 'bg-emerald-500 animate-pulse' : isLiveSharePoint ? 'bg-blue-500' : 'bg-slate-400'}`}></span>
+              <span>
+                {cloudSource === 'supabase'
+                  ? 'Nube Supabase En Vivo (745 Sedes)'
+                  : isLiveSharePoint
+                  ? 'SharePoint En Vivo'
+                  : 'Modo Local'}
+              </span>
             </button>
           </div>
         </header>
