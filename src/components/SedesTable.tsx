@@ -19,6 +19,7 @@ import {
   AlertOctagon
 } from 'lucide-react';
 import { DEPARTAMENTOS_PERU } from '../lib/mockData';
+import { formatMRC, getMRCForSede } from '../lib/mrcData';
 
 interface SedesTableProps {
   sedes: SedeItem[];
@@ -105,6 +106,7 @@ export default function SedesTable({
       'Fecha Programada',
       'Coordinador Responsable',
       'Tipo Visita',
+      'MRC (S/)',
       'Observaciones'
     ];
 
@@ -122,6 +124,7 @@ export default function SedesTable({
       `"${s.fechaProgramada || ''}"`,
       `"${s.responsable || ''}"`,
       `"${s.tipoVisita || ''}"`,
+      `"${s.mrc ?? getMRCForSede(s.codigoSede)}"`,
       `"${(s.observaciones || '').replace(/"/g, '""')}"`
     ]);
 
@@ -288,12 +291,13 @@ export default function SedesTable({
                 <th className="py-3.5 px-4 font-black text-slate-900">ESTADO</th>
                 <th className="py-3.5 px-4">Fecha Programada</th>
                 <th className="py-3.5 px-4">Coordinador Responsable</th>
+                <th className="py-3.5 px-4 text-right">MRC (Soles)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {filteredSedes.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-16 text-center text-slate-500">
+                  <td colSpan={9} className="py-16 text-center text-slate-500">
                     <p className="font-bold text-slate-800 text-sm">No se encontraron sedes coincidentes</p>
                     <p className="text-xs text-slate-400 mt-1">
                       Intenta ajustando los filtros o el texto de búsqueda.
@@ -372,6 +376,11 @@ export default function SedesTable({
                     {/* Responsable */}
                     <td className="py-3.5 px-4 text-slate-700 font-medium">
                       {sede.responsable || 'Sin asignar'}
+                    </td>
+
+                    {/* MRC (Soles) */}
+                    <td className="py-3.5 px-4 text-right font-mono font-bold text-emerald-700">
+                      {formatMRC(sede.mrc ?? getMRCForSede(sede.codigoSede))}
                     </td>
                   </tr>
                 ))

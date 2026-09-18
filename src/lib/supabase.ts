@@ -1,4 +1,5 @@
-﻿import { SedeItem } from '../types/sede';
+import { SedeItem } from '../types/sede';
+import { getMRCForSede } from './mrcData';
 
 export const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
@@ -29,6 +30,7 @@ export function normalizeSupabaseRow(row: any): SedeItem {
     sector: row.sector || '',
     tipoVisita: (row.tipo_visita || 'Migración') as any,
     observaciones: row.observaciones || '',
+    mrc: row.mrc !== undefined && row.mrc !== null ? Number(row.mrc) : getMRCForSede(row.codigo_sede),
     lastModified: row.updated_at || row.created_at,
   };
 }
@@ -78,6 +80,7 @@ export async function updateSedeInSupabase(
   if (fields.sector !== undefined) body.sector = fields.sector || null;
   if (fields.tipoVisita !== undefined) body.tipo_visita = fields.tipoVisita;
   if (fields.observaciones !== undefined) body.observaciones = fields.observaciones || null;
+  if (fields.mrc !== undefined) body.mrc = fields.mrc;
 
   const res = await fetch(url, {
     method: 'PATCH',
@@ -98,7 +101,7 @@ export async function createSedeInSupabase(
   const url = `${SUPABASE_URL}/rest/v1/sedes`;
 
   const newId = fields.id || String(Date.now());
-  const body = {
+  const body: Record<string, any> = {
     id: newId,
     title: fields.title || 'Nueva Sede Judicial',
     codigo_sede: fields.codigoSede || null,
@@ -116,6 +119,7 @@ export async function createSedeInSupabase(
     sector: fields.sector || null,
     tipo_visita: fields.tipoVisita || 'Migración',
     observaciones: fields.observaciones || null,
+    mrc: fields.mrc !== undefined ? fields.mrc : getMRCForSede(fields.codigoSede),
   };
 
   const res = await fetch(url, {

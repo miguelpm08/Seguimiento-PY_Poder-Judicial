@@ -8,9 +8,11 @@ import {
   MapPin,
   CheckCircle2,
   ExternalLink,
-  Save
+  Save,
+  Coins
 } from 'lucide-react';
 import { DEPARTAMENTOS_PERU } from '../lib/mockData';
+import { formatMRC, getMRCForSede } from '../lib/mrcData';
 
 interface SedeDetailSubScreenProps {
   sede: SedeItem | null;
@@ -145,74 +147,100 @@ export default function SedeDetailSubScreen({
               )}
             </div>
 
-            {/* Fila 1: Nombre de Sede y Código PJ */}
+            {/* Fila 1: Nombre de Sede y Código PJ (No editables) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  NOMBRE DE LA SEDE JUDICIAL *
+                <label className="block font-bold text-slate-700 mb-1 text-[11px] flex items-center justify-between">
+                  <span>NOMBRE DE LA SEDE JUDICIAL</span>
+                  <span className="text-[10px] text-slate-400 font-normal">No editable</span>
                 </label>
                 <input
                   type="text"
-                  required
+                  readOnly
                   value={formData.title || ''}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-bold text-slate-900 focus:border-red-600 outline-none"
+                  className="w-full px-3.5 py-2 bg-slate-100/90 border border-slate-200 rounded-xl font-bold text-slate-700 cursor-not-allowed outline-none select-all shadow-2xs"
+                  title="Dato institucional no editable"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  CÓDIGO PJ
+                <label className="block font-bold text-slate-700 mb-1 text-[11px] flex items-center justify-between">
+                  <span>CÓDIGO PJ</span>
+                  <span className="text-[10px] text-slate-400 font-normal">No editable</span>
                 </label>
                 <input
                   type="text"
+                  readOnly
                   value={formData.codigoSede || ''}
-                  onChange={(e) => setFormData({ ...formData, codigoSede: e.target.value })}
                   placeholder="PJ-001"
-                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-mono font-bold text-slate-900 focus:border-red-600 outline-none"
+                  className="w-full px-3.5 py-2 bg-slate-100/90 border border-slate-200 rounded-xl font-mono font-bold text-slate-700 cursor-not-allowed outline-none select-all shadow-2xs"
+                  title="Dato institucional no editable"
                 />
               </div>
             </div>
 
-            {/* Fila 2: Corte Superior de Justicia */}
+            {/* Fila 2: Corte Superior de Justicia (No editable) */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                CORTE SUPERIOR DE JUSTICIA
+              <label className="block font-bold text-slate-700 mb-1 text-[11px] flex items-center justify-between">
+                <span>CORTE SUPERIOR DE JUSTICIA</span>
+                <span className="text-[10px] text-slate-400 font-normal">No editable</span>
               </label>
               <input
                 type="text"
+                readOnly
                 value={formData.corte || formData.distritoJudicial || ''}
-                onChange={(e) => setFormData({ ...formData, corte: e.target.value, distritoJudicial: e.target.value })}
-                placeholder="Corte Superior de Justicia de..."
-                className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-900 focus:border-red-600 outline-none"
+                placeholder="Corte Superior de Justicia"
+                className="w-full px-3.5 py-2 bg-slate-100/90 border border-slate-200 rounded-xl font-semibold text-slate-700 cursor-not-allowed outline-none select-all shadow-2xs"
+                title="Dato institucional no editable"
               />
             </div>
 
-            {/* Fila 3: Telecomunicaciones ON Empresas (Circuito y Tipo de Sede) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1 border-t border-slate-200/60">
+            {/* Fila 3: Telecomunicaciones ON Empresas (Circuito, Tipo de Sede y MRC) (No editables) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 border-t border-slate-200/60">
               <div>
-                <label className="block font-bold text-red-600 mb-1 text-[11px]">
-                  CIRCUITO ON EMPRESAS
+                <label className="block font-bold text-slate-700 mb-1 text-[11px] flex items-center justify-between">
+                  <span>CIRCUITO ON</span>
+                  <span className="text-[10px] text-slate-400 font-normal">No editable</span>
                 </label>
                 <input
                   type="text"
+                  readOnly
                   value={formData.circuito || ''}
-                  onChange={(e) => setFormData({ ...formData, circuito: e.target.value })}
                   placeholder="CIR-ON-..."
-                  className="w-full px-3.5 py-2 bg-red-50/40 border border-red-200 rounded-xl font-mono font-black text-red-700 focus:bg-white focus:border-red-600 outline-none"
+                  className="w-full px-3.5 py-2 bg-slate-100/90 border border-slate-200 rounded-xl font-mono font-bold text-slate-700 cursor-not-allowed outline-none select-all shadow-2xs"
+                  title="Dato institucional no editable"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  TIPO DE SEDE
+                <label className="block font-bold text-slate-700 mb-1 text-[11px] flex items-center justify-between">
+                  <span>TIPO DE SEDE</span>
+                  <span className="text-[10px] text-slate-400 font-normal">No editable</span>
                 </label>
                 <input
                   type="text"
-                  value={formData.anchoBanda || ''}
-                  onChange={(e) => setFormData({ ...formData, anchoBanda: e.target.value })}
+                  readOnly
+                  value={formData.anchoBanda || 'Tipo 1'}
                   placeholder="Tipo 1, Tipo 2..."
-                  className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 font-semibold focus:border-red-600 outline-none"
+                  className="w-full px-3.5 py-2 bg-slate-100/90 border border-slate-200 rounded-xl text-slate-700 font-semibold cursor-not-allowed outline-none select-all shadow-2xs"
+                  title="Dato institucional no editable"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-emerald-800 mb-1 text-[11px] flex items-center justify-between">
+                  <span className="flex items-center gap-1">
+                    <Coins className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>MRC (CARGO MENSUAL)</span>
+                  </span>
+                  <span className="text-[10px] text-emerald-600 font-semibold">Contratado</span>
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={formatMRC(formData.mrc ?? getMRCForSede(formData.codigoSede))}
+                  className="w-full px-3.5 py-2 bg-emerald-50/80 border border-emerald-300 rounded-xl font-mono font-black text-emerald-900 cursor-not-allowed outline-none select-all shadow-2xs"
+                  title="Cargo Mensual Recurrente Contratado en Soles (S/)"
                 />
               </div>
             </div>
@@ -313,29 +341,30 @@ export default function SedeDetailSubScreen({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  DEPARTAMENTO / REGIÓN
-                </label>
-                <select
-                  value={formData.departamento}
-                  onChange={(e) => setFormData({ ...formData, departamento: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 focus:bg-white focus:border-red-600 outline-none"
-                >
-                  {DEPARTAMENTOS_PERU.filter(d => d !== 'Todos').map(dep => (
-                    <option key={dep} value={dep}>{dep}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1 text-[11px]">
-                  PROVINCIA / CIUDAD
+                <label className="block font-bold text-slate-700 mb-1 text-[11px] flex items-center justify-between">
+                  <span>DEPARTAMENTO / REGIÓN</span>
+                  <span className="text-[10px] text-slate-400 font-normal">No editable</span>
                 </label>
                 <input
                   type="text"
+                  readOnly
+                  value={formData.departamento || ''}
+                  className="w-full px-3.5 py-2 bg-slate-100/90 border border-slate-200 rounded-xl font-semibold text-slate-700 cursor-not-allowed outline-none select-all shadow-2xs"
+                  title="Dato geográfico no editable"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1 text-[11px] flex items-center justify-between">
+                  <span>PROVINCIA / CIUDAD</span>
+                  <span className="text-[10px] text-slate-400 font-normal">No editable</span>
+                </label>
+                <input
+                  type="text"
+                  readOnly
                   value={formData.provincia || ''}
-                  onChange={(e) => setFormData({ ...formData, provincia: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:border-red-600 outline-none"
+                  className="w-full px-3.5 py-2 bg-slate-100/90 border border-slate-200 rounded-xl font-semibold text-slate-700 cursor-not-allowed outline-none select-all shadow-2xs"
+                  title="Dato geográfico no editable"
                 />
               </div>
             </div>

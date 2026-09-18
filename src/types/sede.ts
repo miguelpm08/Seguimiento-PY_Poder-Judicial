@@ -21,6 +21,7 @@ export interface SedeItem {
   sector?: string; // CENTRO, SUR, NORTE, SELVA
   tipoVisita?: 'Inspección' | 'Mantenimiento' | 'Instalación' | 'Migración' | 'Auditoría';
   observaciones?: string;
+  mrc?: number; // Cargo Mensual Recurrente en Soles (S/)
 
   // Campos adicionales dinámicos de SharePoint
   extraFields?: Record<string, any>;
