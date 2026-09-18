@@ -19,9 +19,12 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
     setIsLoading(true);
 
     setTimeout(() => {
-      // Credenciales requeridas por el usuario: Miguel / Miguel1234
-      if (username.trim().toLowerCase() === 'miguel' && password === 'Miguel1234') {
+      const cleanUser = username.trim().toLowerCase();
+
+      if (cleanUser === 'miguel' && password === 'Miguel1234') {
         onLoginSuccess('Miguel');
+      } else if (cleanUser === 'rodrigo' && password === 'rodrigo123') {
+        onLoginSuccess('Rodrigo');
       } else {
         setError('Credenciales incorrectas. Verifique su usuario y contraseña.');
         setIsLoading(false);
@@ -85,7 +88,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Ej. Miguel"
+                  placeholder="Ej. Miguel o Rodrigo"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 transition-all"
                 />
               </div>
