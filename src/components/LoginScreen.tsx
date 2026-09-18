@@ -38,22 +38,23 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         
         {/* Logo / Cabecera ON EMPRESAS & Poder Judicial */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center gap-2 mb-3">
-            <div className="w-14 h-14 rounded-2xl bg-red-600 text-white font-extrabold text-2xl flex items-center justify-center shadow-lg shadow-red-600/20 tracking-tighter">
-              ON
-            </div>
+          <div className="inline-flex items-center justify-center p-3.5 bg-white rounded-2xl shadow-md border border-slate-200/80 mb-3">
+            <img
+              src="/logo-on-empresas.png"
+              alt="ON Empresas"
+              className="h-12 w-auto object-contain"
+            />
           </div>
 
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center justify-center gap-1.5">
-            <span>ON EMPRESAS</span>
-            <span className="w-2 h-2 rounded-full bg-red-600 inline-block"></span>
+          <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">
+            PROYECTO PODER JUDICIAL
           </h1>
 
           <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">
             Plataforma de Sedes & Telecomunicaciones
           </p>
           <p className="text-xs text-slate-400 mt-0.5">
-            Proyecto Nacional • Poder Judicial del Perú
+            ON Empresas • Conectividad & Monitoreo Nacional
           </p>
         </div>
 
@@ -131,7 +132,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
           <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400 font-medium">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Base de Datos Nube Supabase (745 Sedes)</span>
+            <span>Acceso Seguro • Red Corporativa</span>
           </div>
 
         </div>

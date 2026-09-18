@@ -83,11 +83,7 @@ export default function Home() {
       setIsLiveSharePoint(isLive);
       setCloudSource(sourceName);
 
-      if (sourceName === 'supabase') {
-        showNotification('Nube Supabase conectada: 745 sedes activas para todo el equipo', 'success');
-      } else {
-        showNotification('Sedes judiciales cargadas correctamente', 'info');
-      }
+      showNotification('Sedes judiciales actualizadas en tiempo real', 'success');
     } catch (err) {
       console.error(err);
       let fallbackSedes = INITIAL_SEDES;
@@ -205,7 +201,7 @@ export default function Home() {
       showNotification(`Sede "${updatedSede.title}" guardada correctamente.`, 'success');
     } catch (e) {
       console.error(e);
-      showNotification('Guardado localmente. Pendiente de sincronizar con Supabase.', 'info');
+      showNotification('Guardado localmente. Pendiente de sincronización.', 'info');
     }
   };
 
@@ -245,10 +241,10 @@ export default function Home() {
       if (data.id) {
         setSedes(prev => prev.map(s => s.id === tempId ? { ...s, id: data.id } : s));
       }
-      showNotification(`Sede "${optimisticSede.title}" creada y guardada en Supabase.`, 'success');
+      showNotification(`Sede "${optimisticSede.title}" registrada con éxito.`, 'success');
     } catch (e) {
       console.error(e);
-      showNotification('Error al crear sede en Supabase', 'error');
+      showNotification('Error al registrar sede.', 'error');
     }
   };
 
@@ -285,20 +281,19 @@ export default function Home() {
         {/* Barra superior */}
         <header className="h-16 bg-white border-b border-slate-200 px-6 sm:px-8 flex items-center justify-between sticky top-0 z-20 shadow-2xs">
           <div className="flex items-center gap-3">
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wide">
-              {activeTab === 'sedes' ? 'Gestión de Sedes Judiciales' : 'Centro de Analítica & Dashboards'}
+            <h2 className="text-base font-black text-slate-900 uppercase tracking-wide">
+              PROYECTO PODER JUDICIAL
             </h2>
             <span className="text-slate-300">|</span>
-            <span className="text-xs text-slate-500 font-medium hidden md:inline">
-              ON Empresas • Telecomunicaciones Poder Judicial del Perú
+            <span className="text-xs text-slate-500 font-semibold hidden md:inline">
+              ON Empresas • Conectividad & Monitoreo Nacional
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-300 bg-emerald-50 text-emerald-700 flex items-center gap-1.5 shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Nube Supabase En Vivo (745 Sedes)</span>
-            </div>
+            <span className="px-3.5 py-1.5 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs">
+              {activeTab === 'dashboard' ? 'Dashboards & KPIs' : 'Gestión de Sedes (745 Sedes)'}
+            </span>
           </div>
         </header>
 
@@ -341,7 +336,7 @@ export default function Home() {
         {/* Footer */}
         <footer className="border-t border-slate-200 bg-white px-8 py-4 flex items-center justify-between text-xs text-slate-400 font-medium">
           <span>Poder Judicial del Perú • Proyecto de Conectividad Nacional ON Empresas</span>
-          <span>Base de datos en la nube vía Supabase PostgreSQL</span>
+          <span>Red Corporativa de Telecomunicaciones • ON Empresas</span>
         </footer>
 
       </div>

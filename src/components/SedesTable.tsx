@@ -392,7 +392,7 @@ export default function SedesTable({
         {/* Pie de tabla */}
         <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500 font-medium">
           <span>
-            Mostrando <strong>{filteredSedes.length}</strong> de <strong>{sedes.length}</strong> sedes registradas en la plataforma ON Empresas (Nube Supabase)
+            Mostrando <strong>{filteredSedes.length}</strong> de <strong>{sedes.length}</strong> sedes registradas en el Proyecto Poder Judicial
           </span>
           <span className="text-slate-400 text-[11px] font-semibold">
             👉 Haz clic en cualquier sede para abrir su Ficha Técnica en la sub-pantalla

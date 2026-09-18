@@ -83,7 +83,7 @@ export default function SedeDetailSubScreen({
       }, 1500);
     } catch (err) {
       setIsSaving(false);
-      alert('Error al guardar los datos en Supabase');
+      alert('Error al guardar los cambios');
     }
   };
 
@@ -433,7 +433,7 @@ export default function SedeDetailSubScreen({
               {isSaving ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  <span>Guardando en Supabase...</span>
+                  <span>Guardando cambios...</span>
                 </>
               ) : saveSuccess ? (
                 <>
