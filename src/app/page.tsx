@@ -16,7 +16,7 @@ export default function Home() {
   const [user, setUser] = useState<string | null>(null);
   const [token, setToken] = useState<string>('');
   const [sedes, setSedes] = useState<SedeItem[]>(INITIAL_SEDES);
-  const [activeTab, setActiveTab] = useState<'sedes' | 'dashboard'>('sedes');
+  const [activeTab, setActiveTab] = useState<'sedes' | 'dashboard'>('dashboard');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isLiveSharePoint, setIsLiveSharePoint] = useState<boolean>(true);
@@ -85,8 +85,8 @@ export default function Home() {
 
       if (sourceName === 'supabase') {
         showNotification('Nube Supabase conectada: 745 sedes activas para todo el equipo', 'success');
-      } else if (sourceName === 'sharepoint') {
-        showNotification('Sedes sincronizadas en vivo con SharePoint List', 'success');
+      } else {
+        showNotification('Sedes judiciales cargadas correctamente', 'info');
       }
     } catch (err) {
       console.error(err);
@@ -205,7 +205,7 @@ export default function Home() {
       showNotification(`Sede "${updatedSede.title}" guardada correctamente.`, 'success');
     } catch (e) {
       console.error(e);
-      showNotification('Guardado localmente. Pendiente de sincronizar con SharePoint.', 'info');
+      showNotification('Guardado localmente. Pendiente de sincronizar con Supabase.', 'info');
     }
   };
 
@@ -245,10 +245,10 @@ export default function Home() {
       if (data.id) {
         setSedes(prev => prev.map(s => s.id === tempId ? { ...s, id: data.id } : s));
       }
-      showNotification(`Sede "${optimisticSede.title}" creada y guardada en SharePoint.`, 'success');
+      showNotification(`Sede "${optimisticSede.title}" creada y guardada en Supabase.`, 'success');
     } catch (e) {
       console.error(e);
-      showNotification('Error al crear sede en SharePoint', 'error');
+      showNotification('Error al crear sede en Supabase', 'error');
     }
   };
 
@@ -295,25 +295,10 @@ export default function Home() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsConfigOpen(true)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                cloudSource === 'supabase'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                  : isLiveSharePoint
-                  ? 'bg-blue-50 text-blue-700 border-blue-300'
-                  : 'bg-slate-100 text-slate-700 border-slate-300'
-              }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${cloudSource === 'supabase' ? 'bg-emerald-500 animate-pulse' : isLiveSharePoint ? 'bg-blue-500' : 'bg-slate-400'}`}></span>
-              <span>
-                {cloudSource === 'supabase'
-                  ? 'Nube Supabase En Vivo (745 Sedes)'
-                  : isLiveSharePoint
-                  ? 'SharePoint En Vivo'
-                  : 'Modo Local'}
-              </span>
-            </button>
+            <div className="px-3 py-1.5 rounded-lg text-xs font-bold border border-emerald-300 bg-emerald-50 text-emerald-700 flex items-center gap-1.5 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Nube Supabase En Vivo (745 Sedes)</span>
+            </div>
           </div>
         </header>
 
@@ -356,7 +341,7 @@ export default function Home() {
         {/* Footer */}
         <footer className="border-t border-slate-200 bg-white px-8 py-4 flex items-center justify-between text-xs text-slate-400 font-medium">
           <span>Poder Judicial del Perú • Proyecto de Conectividad Nacional ON Empresas</span>
-          <span>Sincronización en tiempo real vía Microsoft Graph API</span>
+          <span>Base de datos en la nube vía Supabase PostgreSQL</span>
         </footer>
 
       </div>

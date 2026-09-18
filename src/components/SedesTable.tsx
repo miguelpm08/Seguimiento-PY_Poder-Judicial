@@ -16,7 +16,6 @@ import {
   FileSpreadsheet,
   ExternalLink,
   ChevronRight,
-  Eye,
   AlertOctagon
 } from 'lucide-react';
 import { DEPARTAMENTOS_PERU } from '../lib/mockData';
@@ -35,10 +34,31 @@ export default function SedesTable({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('Todos');
   const [selectedEstado, setSelectedEstado] = useState('Todos');
+  const [selectedCorte, setSelectedCorte] = useState('Todos');
+  const [selectedCoordinador, setSelectedCoordinador] = useState('Todos');
 
-  // Filtrado reactivo en tiempo real
+  // Listas dinámicas únicas para filtros de Corte Superior y Coordinador Responsable
+  const uniqueCortes = useMemo(() => {
+    const set = new Set<string>();
+    sedes.forEach((s) => {
+      const corte = (s.corte || s.distritoJudicial || '').trim();
+      if (corte) set.add(corte);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [sedes]);
+
+  const uniqueCoordinadores = useMemo(() => {
+    const set = new Set<string>();
+    sedes.forEach((s) => {
+      const resp = (s.responsable || '').trim();
+      if (resp) set.add(resp);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+  }, [sedes]);
+
+  // Filtrado reactivo en tiempo real y orden predefinido por Código PJ
   const filteredSedes = useMemo(() => {
-    return sedes.filter((sede) => {
+    const filtered = sedes.filter((sede) => {
       const term = searchTerm.toLowerCase();
       const matchSearch =
         sede.title.toLowerCase().includes(term) ||
@@ -51,10 +71,23 @@ export default function SedesTable({
 
       const matchDept = selectedDept === 'Todos' || sede.departamento === selectedDept;
       const matchEstado = selectedEstado === 'Todos' || sede.estado === selectedEstado;
+      const matchCorte =
+        selectedCorte === 'Todos' ||
+        (sede.corte || sede.distritoJudicial || '').trim() === selectedCorte;
+      const matchCoordinador =
+        selectedCoordinador === 'Todos' ||
+        (sede.responsable || '').trim() === selectedCoordinador;
 
-      return matchSearch && matchDept && matchEstado;
+      return matchSearch && matchDept && matchEstado && matchCorte && matchCoordinador;
     });
-  }, [sedes, searchTerm, selectedDept, selectedEstado]);
+
+    // Organizado por la columna de Código PJ de manera predefinida (ascendente natural)
+    return filtered.sort((a, b) => {
+      const codeA = a.codigoSede || `PJ-${a.id}`;
+      const codeB = b.codigoSede || `PJ-${b.id}`;
+      return codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: 'base' });
+    });
+  }, [sedes, searchTerm, selectedDept, selectedEstado, selectedCorte, selectedCoordinador]);
 
   // Exportar a CSV / Excel
   const handleExportCSV = () => {
@@ -194,12 +227,40 @@ export default function SedesTable({
             <option value="Observado">Observado (Incidente)</option>
           </select>
 
-          {(searchTerm || selectedDept !== 'Todos' || selectedEstado !== 'Todos') && (
+          {/* Filtro Corte Superior */}
+          <select
+            value={selectedCorte}
+            onChange={(e) => setSelectedCorte(e.target.value)}
+            className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium outline-none focus:border-red-600 max-w-[190px] truncate"
+            title="Filtrar por Corte Superior"
+          >
+            <option value="Todos">Corte: Todas</option>
+            {uniqueCortes.map(corte => (
+              <option key={corte} value={corte}>{corte}</option>
+            ))}
+          </select>
+
+          {/* Filtro Coordinador Responsable */}
+          <select
+            value={selectedCoordinador}
+            onChange={(e) => setSelectedCoordinador(e.target.value)}
+            className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium outline-none focus:border-red-600 max-w-[190px] truncate"
+            title="Filtrar por Coordinador Responsable"
+          >
+            <option value="Todos">Coordinador: Todos</option>
+            {uniqueCoordinadores.map(coord => (
+              <option key={coord} value={coord}>{coord}</option>
+            ))}
+          </select>
+
+          {(searchTerm || selectedDept !== 'Todos' || selectedEstado !== 'Todos' || selectedCorte !== 'Todos' || selectedCoordinador !== 'Todos') && (
             <button
               onClick={() => {
                 setSearchTerm('');
                 setSelectedDept('Todos');
                 setSelectedEstado('Todos');
+                setSelectedCorte('Todos');
+                setSelectedCoordinador('Todos');
               }}
               className="text-red-600 font-semibold hover:underline ml-1"
             >
@@ -227,13 +288,12 @@ export default function SedesTable({
                 <th className="py-3.5 px-4 font-black text-slate-900">ESTADO</th>
                 <th className="py-3.5 px-4">Fecha Programada</th>
                 <th className="py-3.5 px-4">Coordinador Responsable</th>
-                <th className="py-3.5 px-4 text-right">Ficha</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {filteredSedes.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-slate-500">
+                  <td colSpan={8} className="py-16 text-center text-slate-500">
                     <p className="font-bold text-slate-800 text-sm">No se encontraron sedes coincidentes</p>
                     <p className="text-xs text-slate-400 mt-1">
                       Intenta ajustando los filtros o el texto de búsqueda.
@@ -313,21 +373,6 @@ export default function SedesTable({
                     <td className="py-3.5 px-4 text-slate-700 font-medium">
                       {sede.responsable || 'Sin asignar'}
                     </td>
-
-                    {/* Acción para abrir sub-pantalla */}
-                    <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectSede(sede);
-                        }}
-                        className="px-3 py-1.5 rounded-lg bg-slate-100 group-hover:bg-red-600 group-hover:text-white text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Ficha</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
                   </tr>
                 ))
               )}
@@ -338,7 +383,7 @@ export default function SedesTable({
         {/* Pie de tabla */}
         <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500 font-medium">
           <span>
-            Mostrando <strong>{filteredSedes.length}</strong> de <strong>{sedes.length}</strong> sedes registradas en SharePoint List <code className="font-mono text-slate-700">BD_Poder_Judicial</code>
+            Mostrando <strong>{filteredSedes.length}</strong> de <strong>{sedes.length}</strong> sedes registradas en la plataforma ON Empresas (Nube Supabase)
           </span>
           <span className="text-slate-400 text-[11px] font-semibold">
             👉 Haz clic en cualquier sede para abrir su Ficha Técnica en la sub-pantalla

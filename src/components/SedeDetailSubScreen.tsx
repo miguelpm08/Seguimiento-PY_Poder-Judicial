@@ -81,7 +81,7 @@ export default function SedeDetailSubScreen({
       }, 1500);
     } catch (err) {
       setIsSaving(false);
-      alert('Error al guardar los datos en SharePoint');
+      alert('Error al guardar los datos en Supabase');
     }
   };
 
@@ -404,12 +404,12 @@ export default function SedeDetailSubScreen({
               {isSaving ? (
                 <>
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  <span>Sincronizando con SharePoint...</span>
+                  <span>Guardando en Supabase...</span>
                 </>
               ) : saveSuccess ? (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>¡Guardado en SharePoint!</span>
+                  <span>¡Guardado con éxito!</span>
                 </>
               ) : (
                 <>

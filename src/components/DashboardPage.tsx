@@ -276,7 +276,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
               <span>Cronograma de Próximas Visitas e Inspecciones Técnicas</span>
             </h3>
             <p className="text-xs text-slate-400">
-              Sedes agendadas en la lista de SharePoint
+              Sedes agendadas en la base de datos Supabase
             </p>
           </div>
           <span className="text-xs font-bold text-red-600">
