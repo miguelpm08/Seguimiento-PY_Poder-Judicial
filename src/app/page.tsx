@@ -279,19 +279,19 @@ export default function Home() {
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         
         {/* Barra superior */}
-        <header className="h-16 bg-white border-b border-slate-200 px-6 sm:px-8 flex items-center justify-between sticky top-0 z-20 shadow-2xs">
+        <header className="h-16 bg-white border-b border-slate-200 px-6 sm:px-8 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-3">
-            <h2 className="text-base font-black text-slate-900 uppercase tracking-wide">
+            <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide">
               PROYECTO PODER JUDICIAL
             </h2>
             <span className="text-slate-300">|</span>
-            <span className="text-xs text-slate-500 font-semibold hidden md:inline">
+            <span className="text-xs text-slate-500 font-medium hidden md:inline">
               ON Empresas • Conectividad & Monitoreo Nacional
             </span>
           </div>
 
           <div className="flex items-center gap-3">
-            <span className="px-3.5 py-1.5 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs">
+            <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200">
               {activeTab === 'dashboard' ? 'Dashboards & KPIs' : 'Gestión de Sedes (745 Sedes)'}
             </span>
           </div>
@@ -300,7 +300,7 @@ export default function Home() {
         {/* Notificación flotante (Toast) */}
         {notification && (
           <div className="fixed bottom-6 right-6 z-50 animate-bounce">
-            <div className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs font-bold ${
+            <div className={`flex items-center gap-2.5 px-4 py-2.5 rounded-md border text-xs font-semibold ${
               notification.type === 'success'
                 ? 'bg-emerald-600 text-white border-emerald-700'
                 : notification.type === 'error'
