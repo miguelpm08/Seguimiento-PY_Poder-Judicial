@@ -312,7 +312,7 @@ export default function SedesTable({
                     title="Haz clic para abrir la ficha técnica completa en una sub-pantalla"
                   >
                     {/* Código PJ */}
-                    <td className="py-2 px-3 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                    <td className="py-2 px-3 font-mono font-semibold tracking-tight tabular-nums text-slate-900 whitespace-nowrap">
                       {sede.codigoSede || `PJ-${sede.id}`}
                     </td>
 
@@ -334,7 +334,7 @@ export default function SedesTable({
                     </td>
 
                     {/* Circuito ON Empresas */}
-                    <td className="py-2 px-3 font-mono text-xs text-slate-700 font-medium whitespace-nowrap">
+                    <td className="py-2 px-3 font-mono text-xs text-slate-700 font-medium whitespace-nowrap tracking-tight">
                       {sede.circuito || 'CIR-ON-PENDIENTE'}
                     </td>
 
@@ -378,7 +378,7 @@ export default function SedesTable({
                     </td>
 
                     {/* MRC (Soles) */}
-                    <td className="py-2 px-3 whitespace-nowrap font-mono text-xs font-semibold text-slate-900 text-right">
+                    <td className="py-2 px-3 whitespace-nowrap font-mono text-xs font-semibold text-slate-900 text-right tabular-nums">
                       {formatMRC(sede.mrc ?? getMRCForSede(sede.codigoSede))}
                     </td>
                   </tr>

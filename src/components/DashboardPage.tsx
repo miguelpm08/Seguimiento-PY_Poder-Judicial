@@ -133,7 +133,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
             </div>
           </div>
           <div className="mt-3">
-            <span className="text-3xl font-bold text-slate-900">{total}</span>
+            <span className="text-3xl font-bold text-slate-900 tabular-nums">{total}</span>
             <span className="text-[11px] text-slate-400 block mt-1">100% de la red nacional</span>
           </div>
         </div>
@@ -150,8 +150,8 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
           </div>
           <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-slate-700">{pendientes}</span>
-              <span className="text-[11px] font-bold text-slate-500">
+              <span className="text-3xl font-bold text-slate-700 tabular-nums">{pendientes}</span>
+              <span className="text-[11px] font-bold tabular-nums text-slate-500">
                 {total > 0 ? Math.round((pendientes / total) * 100) : 0}%
               </span>
             </div>
@@ -171,8 +171,8 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
           </div>
           <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-blue-700">{programadas + validadas}</span>
-              <span className="text-[11px] font-bold text-blue-600">
+              <span className="text-3xl font-bold text-blue-700 tabular-nums">{programadas + validadas}</span>
+              <span className="text-[11px] font-bold tabular-nums text-blue-600">
                 {programadas} Prog / {validadas} Val
               </span>
             </div>
@@ -192,8 +192,8 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
           </div>
           <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-emerald-700">{migradas}</span>
-              <span className="text-[11px] font-bold text-emerald-600">
+              <span className="text-3xl font-bold text-emerald-700 tabular-nums">{migradas}</span>
+              <span className="text-[11px] font-bold tabular-nums text-emerald-600">
                 {total > 0 ? Math.round((migradas / total) * 100) : 0}% avance
               </span>
             </div>
@@ -213,7 +213,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
           </div>
           <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-3xl font-bold text-red-600">{observadas}</span>
+              <span className="text-3xl font-bold text-red-600 tabular-nums">{observadas}</span>
               <span className="text-[11px] font-bold text-red-600">Con Incidente</span>
             </div>
             <span className="text-[11px] text-red-500 block mt-1">Requieren atención técnica</span>
@@ -242,7 +242,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200">
               Presupuesto Mensual: {formatMRC(totalMRC)}
             </span>
           </div>
@@ -262,7 +262,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
               </div>
             </div>
             <div className="mt-4">
-              <span className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              <span className="text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
                 {formatMRC(totalMRC)}
               </span>
               <span className="text-[11px] text-slate-300 block mt-1">
@@ -278,12 +278,12 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 <span>MRC Validado (En Operación)</span>
               </span>
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-sm">
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-sm tabular-nums">
                 {pctValidadoMRC}%
               </span>
             </div>
             <div className="mt-4">
-              <span className="text-2xl sm:text-3xl font-bold text-emerald-950">
+              <span className="text-2xl sm:text-3xl font-bold text-emerald-950 tabular-nums">
                 {formatMRC(validadoMRC)}
               </span>
               <div className="w-full bg-emerald-200/80 h-2 rounded-sm mt-2.5 overflow-hidden">
@@ -305,12 +305,12 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
                 <Clock className="w-4 h-4 text-amber-600" />
                 <span>MRC Pendiente por Migrar</span>
               </span>
-              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-sm">
+              <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-sm tabular-nums">
                 {pctPendienteMRC}%
               </span>
             </div>
             <div className="mt-4">
-              <span className="text-2xl sm:text-3xl font-bold text-amber-950">
+              <span className="text-2xl sm:text-3xl font-bold text-amber-950 tabular-nums">
                 {formatMRC(pendienteMRC)}
               </span>
               <div className="w-full bg-amber-200 h-2 rounded-sm mt-2.5 overflow-hidden">
@@ -356,7 +356,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
                         <span className="text-[11px] text-slate-500 ml-2 font-medium">({data.coordinador})</span>
                       </div>
                       <div className="text-right">
-                        <span className="font-mono font-bold text-xs text-slate-900">{formatMRC(data.total)}</span>
+                        <span className="font-mono font-bold text-xs text-slate-900 tabular-nums">{formatMRC(data.total)}</span>
                         <span className="text-[10px] text-slate-400 block">{pctSector}% del total</span>
                       </div>
                     </div>
@@ -412,7 +412,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
                           {corte}
                         </span>
                       </div>
-                      <span className="font-mono font-bold text-emerald-800">
+                      <span className="font-mono font-bold text-emerald-800 tabular-nums">
                         {formatMRC(amount)}
                       </span>
                     </div>

@@ -70,7 +70,7 @@ export default function KPICards({ sedes }: KPICardsProps) {
 
             <div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-bold text-slate-900 tracking-tight">
+                <span className="text-3xl font-bold text-slate-900 tracking-tight tabular-nums">
                   {card.value}
                 </span>
                 <span className="text-[11px] px-2 py-0.5 rounded-sm font-semibold bg-slate-100 text-slate-700 border border-slate-200">
