@@ -1,0 +1,383 @@
+<mxfile host="Electron" modified="2026-10-09T19:15:00.000Z" agent="Antigravity" version="21.0.0" type="device">
+  <diagram id="pj-sedes-app-flow" name="Flujo de la Aplicación - Sedes PJ">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1920" pageHeight="1200" background="#F8FAFC" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- TITULO PRINCIPAL -->
+        <mxCell id="title_banner" value="&lt;b style=&quot;font-size:22px; color:#0F172A;&quot;&gt;DIAGRAMA DE FLUJO Y ARQUITECTURA DEL SISTEMA&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px; color:#475569;&quot;&gt;Plataforma de Seguimiento de Sedes - Poder Judicial (ON Empresas)&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeWidth=1;align=center;verticalAlign=middle;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="60" y="30" width="1800" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- CONTENEDOR 1: AUTENTICACION Y SESION -->
+        <mxCell id="group_auth" value="1. AUTENTICACIÓN Y SESIÓN (Frontend)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#94A3B8;strokeWidth=1.5;fontStyle=1;fontSize=13;fontColor=#1E293B;startSize=30;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="130" width="400" height="980" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_user_start" value="Usuario ingresa a la aplicación&#xa;(http://localhost:3000)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#1E222D;strokeColor=#0F172A;fontColor=#FFFFFF;fontStyle=1;fontSize=12;" vertex="1" parent="group_auth">
+          <mxGeometry x="100" y="50" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_check_storage" value="Home (page.tsx) verifica&#xa;localStorage('pj_user')" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#94A3B8;strokeWidth=1.5;fontColor=#1E293B;fontSize=11;" vertex="1" parent="group_auth">
+          <mxGeometry x="100" y="150" width="200" height="55" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_decision_auth" value="¿Usuario en&#xa;sesión?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1.5;fontColor=#92400E;fontStyle=1;fontSize=12;" vertex="1" parent="group_auth">
+          <mxGeometry x="125" y="245" width="150" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_login_screen" value="Mostrar LoginScreen.tsx&#xa;(Formulario de ingreso)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontColor=#991B1B;fontSize=11;fontStyle=1;" vertex="1" parent="group_auth">
+          <mxGeometry x="20" y="375" width="170" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_login_submit" value="Ingreso de credenciales&#xa;y validación en cliente" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#94A3B8;fontColor=#334155;fontSize=11;" vertex="1" parent="group_auth">
+          <mxGeometry x="20" y="475" width="170" height="55" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_set_storage" value="Guardar 'pj_user' en&#xa;localStorage &amp; setUser()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#166534;fontSize=11;fontStyle=1;" vertex="1" parent="group_auth">
+          <mxGeometry x="20" y="570" width="170" height="55" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_authenticated" value="Sesión Activa&#xa;Renderizar Sidebar &amp; Layout" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.5;fontColor=#1E40AF;fontSize=12;fontStyle=1;" vertex="1" parent="group_auth">
+          <mxGeometry x="100" y="680" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_logout_action" value="Botón 'Cerrar Sesión'&#xa;en Sidebar.tsx" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EF4444;fontColor=#7F1D1D;fontSize=11;" vertex="1" parent="group_auth">
+          <mxGeometry x="115" y="790" width="170" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_clear_session" value="localStorage.removeItem()&#xa;&amp; setUser(null)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#B91C1C;fontColor=#991B1B;fontSize=11;" vertex="1" parent="group_auth">
+          <mxGeometry x="115" y="880" width="170" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- Conexiones Auth -->
+        <mxCell id="edge_auth_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_user_start" target="node_check_storage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_auth_2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_check_storage" target="node_decision_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_auth_3" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;fontColor=#DC2626;fontStyle=1;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_decision_auth" target="node_login_screen">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="105" y="290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_auth_4" value="Sí" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#16A34A;fontColor=#16A34A;fontStyle=1;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_decision_auth" target="node_authenticated">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="295" y="290" />
+              <mxPoint x="295" y="650" />
+              <mxPoint x="200" y="650" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_auth_5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_login_screen" target="node_login_submit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_auth_6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_login_submit" target="node_set_storage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_auth_7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#16A34A;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_set_storage" target="node_authenticated">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="105" y="650" />
+              <mxPoint x="160" y="650" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_auth_8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_authenticated" target="node_logout_action">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_auth_9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_logout_action" target="node_clear_session">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_auth_10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;" edge="1" parent="group_auth" source="node_clear_session" target="node_login_screen">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="10" y="905" />
+              <mxPoint x="10" y="405" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- CONTENEDOR 2: GESTION DE VISTAS Y COMPONENTES (Frontend) -->
+        <mxCell id="group_views" value="2. VISTAS Y ACCIONES DEL USUARIO (Frontend / React)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1.5;fontStyle=1;fontSize=13;fontColor=#1E293B;startSize=30;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="490" y="130" width="530" height="980" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_nav_selector" value="Navegación Sidebar&#xa;¿Pestaña Activa?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=1.5;fontColor=#0F172A;fontStyle=1;fontSize=12;" vertex="1" parent="group_views">
+          <mxGeometry x="175" y="40" width="180" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- SUBGRUPO DASHBOARD -->
+        <mxCell id="box_dashboard" value="VISTA DASHBOARD (DashboardPage.tsx)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#3B82F6;strokeWidth=1.5;fontColor=#1E3A8A;fontStyle=1;fontSize=12;verticalAlign=top;spacingTop=10;" vertex="1" parent="group_views">
+          <mxGeometry x="20" y="150" width="230" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="node_kpis" value="KPICards.tsx:&#xa;• Facturación Total MRC (S/ 681k)&#xa;• Total Sedes (745)&#xa;• Distribución por Estados" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#93C5FD;fontColor=#1E293B;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="group_views">
+          <mxGeometry x="35" y="195" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="node_charts" value="Gráficos de avance,&#xa;distritos judiciales y cortes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#93C5FD;fontColor=#1E293B;fontSize=11;" vertex="1" parent="group_views">
+          <mxGeometry x="35" y="295" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- SUBGRUPO SEDES TABLE -->
+        <mxCell id="box_sedes" value="VISTA SEDES (SedesTable.tsx)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontStyle=1;fontSize=12;verticalAlign=top;spacingTop=10;" vertex="1" parent="group_views">
+          <mxGeometry x="270" y="150" width="240" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="node_table_filters" value="Filtros Reactivos:&#xa;• Búsqueda por texto&#xa;• Departamento / Corte&#xa;• Estado / Coordinador" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#86EFAC;fontColor=#1E293B;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="group_views">
+          <mxGeometry x="285" y="195" width="210" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="node_table_render" value="Renderizado de 745 filas:&#xa;Código PJ, Sede, Dirección,&#xa;MRC, Estado y Acciones" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#86EFAC;fontColor=#1E293B;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="group_views">
+          <mxGeometry x="285" y="285" width="210" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="node_action_export" value="Exportar Datos:&#xa;Descarga a Excel / CSV" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#CA8A04;fontColor=#713F12;fontSize=11;fontStyle=1;" vertex="1" parent="group_views">
+          <mxGeometry x="285" y="380" width="210" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="node_btn_new" value="Clic '+ Nueva Sede'&#xa;(Abre modal de creación)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontColor=#166534;fontSize=11;fontStyle=1;" vertex="1" parent="group_views">
+          <mxGeometry x="285" y="440" width="210" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="node_btn_edit" value="Clic 'Editar' en Sede&#xa;(Abre sub-pantalla)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4F46E5;fontColor=#312E81;fontSize=11;fontStyle=1;" vertex="1" parent="group_views">
+          <mxGeometry x="285" y="500" width="210" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- MODAL NUEVA SEDE -->
+        <mxCell id="node_modal_new" value="NewSedeModal.tsx:&#xa;Formulario de Registro&#xa;(Título, Código PJ, Depto, MRC, Estado)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#166534;fontSize=11;" vertex="1" parent="group_views">
+          <mxGeometry x="270" y="610" width="240" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- SUBPANTALLA DETALLE Y EDICION -->
+        <mxCell id="node_subscreen_edit" value="SedeDetailSubScreen.tsx:&#xa;Edición de Sede &amp; Observaciones&#xa;(Validación de campos &amp; Estados)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4F46E5;strokeWidth=1.5;fontColor=#312E81;fontSize=11;" vertex="1" parent="group_views">
+          <mxGeometry x="270" y="720" width="240" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- TOAST / NOTIFICACIONES -->
+        <mxCell id="node_toast" value="showNotification() (Toast en Home):&#xa;Mensaje de Éxito / Alerta / Error" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1.5;fontColor=#92400E;fontSize=11;fontStyle=1;" vertex="1" parent="group_views">
+          <mxGeometry x="140" y="860" width="260" height="55" as="geometry" />
+        </mxCell>
+
+        <!-- Conexiones Vistas -->
+        <mxCell id="edge_views_1" value="Dashboard" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2563EB;fontColor=#1E40AF;strokeWidth=1.5;" edge="1" parent="group_views" source="node_nav_selector" target="box_dashboard">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="135" y="80" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_views_2" value="Sedes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#16A34A;fontColor=#15803D;strokeWidth=1.5;" edge="1" parent="group_views" source="node_nav_selector" target="box_sedes">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="390" y="80" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_views_3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#16A34A;strokeWidth=1.5;" edge="1" parent="group_views" source="node_btn_new" target="node_modal_new">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_views_4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4F46E5;strokeWidth=1.5;" edge="1" parent="group_views" source="node_btn_edit" target="node_subscreen_edit">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="570" />
+              <mxPoint x="400" y="720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- CONTENEDOR 3: CAPA SERVIDOR / NEXT.JS API -->
+        <mxCell id="group_api" value="3. CAPA SERVIDOR / CONTROLADOR (Next.js API Routes)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1.5;fontStyle=1;fontSize=13;fontColor=#1E293B;startSize=30;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="130" width="410" height="980" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_api_entry" value="Ruta API: /api/sedes/route.ts&#xa;(Controlador centralizado)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1E222D;strokeColor=#0F172A;fontColor=#FFFFFF;fontStyle=1;fontSize=12;" vertex="1" parent="group_api">
+          <mxGeometry x="100" y="50" width="220" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_http_methods" value="Método HTTP&#xa;recibido" style="rhombus;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=1.5;fontColor=#0F172A;fontStyle=1;fontSize=12;" vertex="1" parent="group_api">
+          <mxGeometry x="135" y="150" width="150" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- RAMA GET -->
+        <mxCell id="node_get_handler" value="GET: Consultar Sedes&#xa;• Invoca getSedesFromSupabase()&#xa;• Retorna { success: true, sedes, total }" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#3B82F6;strokeWidth=1.5;fontColor=#1E40AF;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="group_api">
+          <mxGeometry x="20" y="280" width="210" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- RAMA POST -->
+        <mxCell id="node_post_handler" value="POST: Registrar Nueva Sede&#xa;• Validación de campos requeridos (title)&#xa;• Validación de Estado (ESTADOS_VALIDOS)&#xa;• Invoca createSedeInSupabase(fields)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#166534;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="group_api">
+          <mxGeometry x="180" y="400" width="215" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- RAMA PATCH -->
+        <mxCell id="node_patch_handler" value="PATCH: Actualizar Sede&#xa;• Validación de itemId (RegEx seguro)&#xa;• Validación de Estado y payload&#xa;• Invoca updateSedeInSupabase(id, fields)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAF5FF;strokeColor=#9333EA;strokeWidth=1.5;fontColor=#581C87;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="group_api">
+          <mxGeometry x="180" y="530" width="215" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- MANEJO DE ERRORES -->
+        <mxCell id="node_error_handler" value="Validación fallida o timeout:&#xa;Retorna errorResponse()&#xa;(Status 400 Bad Request o 502 Bad Gateway)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontColor=#991B1B;fontSize=11;" vertex="1" parent="group_api">
+          <mxGeometry x="100" y="670" width="230" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_no_fallback" value="Regla de Integridad de Datos:&#xa;Nunca se sirven datos locales obsoletos&#xa;ante fallas de red (Cero respaldo falso)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#F59E0B;strokeWidth=1.5;fontColor=#78350F;fontSize=11;fontStyle=2;" vertex="1" parent="group_api">
+          <mxGeometry x="100" y="770" width="230" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Conexiones API -->
+        <mxCell id="edge_api_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#475569;strokeWidth=1.5;" edge="1" parent="group_api" source="node_api_entry" target="node_http_methods">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_api_get" value="GET" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2563EB;fontColor=#2563EB;strokeWidth=1.5;" edge="1" parent="group_api" source="node_http_methods" target="node_get_handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="125" y="192" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_api_post" value="POST" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#16A34A;fontColor=#16A34A;strokeWidth=1.5;" edge="1" parent="group_api" source="node_http_methods" target="node_post_handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="288" y="192" />
+              <mxPoint x="288" y="380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_api_patch" value="PATCH" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#9333EA;fontColor=#9333EA;strokeWidth=1.5;" edge="1" parent="group_api" source="node_http_methods" target="node_patch_handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="310" y="192" />
+              <mxPoint x="310" y="510" />
+              <mxPoint x="288" y="510" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_api_err1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;dashed=1;" edge="1" parent="group_api" source="node_post_handler" target="node_error_handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="288" y="640" />
+              <mxPoint x="215" y="640" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge_api_err2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DC2626;strokeWidth=1.5;dashed=1;" edge="1" parent="group_api" source="node_patch_handler" target="node_error_handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="288" y="640" />
+              <mxPoint x="215" y="640" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- CONTENEDOR 4: PERSISTENCIA Y BASE DE DATOS -->
+        <mxCell id="group_db" value="4. PERSISTENCIA (Supabase Cloud DB)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#94A3B8;strokeWidth=1.5;fontStyle=1;fontSize=13;fontColor=#1E293B;startSize=30;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="1490" y="130" width="370" height="980" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_supabase_client" value="Cliente Supabase (src/lib/supabase.ts)&#xa;• Conexión HTTPS Segura&#xa;• Clave de Servidor / RLS Protegido" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#10B981;strokeWidth=1.5;fontColor=#065F46;fontSize=11;fontStyle=1;" vertex="1" parent="group_db">
+          <mxGeometry x="70" y="80" width="240" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_db_table" value="Tabla: 'sedes'&#xa;(PostgreSQL en Supabase)&#xa;&#xa;Campos Principales:&#xa;• id / item_id&#xa;• title (Nombre de la Sede)&#xa;• codigo_sede (Código PJ)&#xa;• departamento / corte / distrito&#xa;• mrc (Monto Recurrente Mensual)&#xa;• estado (Pendiente, Validado, etc.)&#xa;• observaciones, fecha_programada" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#10B981;strokeColor=#047857;fontColor=#FFFFFF;fontStyle=1;fontSize=11;align=left;spacingLeft=15;" vertex="1" parent="group_db">
+          <mxGeometry x="70" y="240" width="240" height="230" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_db_records" value="Volumen de Datos Actual:&#xa;• 745 Sedes Judiciales&#xa;• Facturación Total: S/ 681,359.16" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#334155;fontSize=11;fontStyle=1;" vertex="1" parent="group_db">
+          <mxGeometry x="70" y="520" width="240" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="node_db_security" value="Políticas de Seguridad:&#xa;• Acceso exclusivo desde el backend&#xa;• Sin escritura directa desde clientes anónimos" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#3B82F6;fontColor=#1E40AF;fontSize=11;" vertex="1" parent="group_db">
+          <mxGeometry x="70" y="630" width="240" height="65" as="geometry" />
+        </mxCell>
+
+        <!-- Conexiones DB -->
+        <mxCell id="edge_db_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;strokeWidth=2;" edge="1" parent="group_db" source="node_supabase_client" target="node_db_table">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_db_2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#64748B;strokeWidth=1;" edge="1" parent="group_db" source="node_db_table" target="node_db_records">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- CONEXIONES ENTRE CONTENEDORES (INTER-CONTAINER EDGES) -->
+        <!-- Auth a Vistas -->
+        <mxCell id="edge_cross_auth_to_nav" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2563EB;strokeWidth=2;" edge="1" parent="1" source="node_authenticated" target="node_nav_selector">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="475" y="840" />
+              <mxPoint x="475" y="200" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Carga Inicial: Home -> GET /api/sedes -->
+        <mxCell id="edge_cross_load_data" value="loadData() [fetch /api/sedes]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0284C7;fontColor=#0369A1;strokeWidth=2;" edge="1" parent="1" source="node_authenticated" target="node_api_entry">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="460" y="810" />
+              <mxPoint x="460" y="110" />
+              <mxPoint x="1160" y="110" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Guardado de Nueva Sede -> POST /api/sedes -->
+        <mxCell id="edge_cross_save_new" value="Submit: POST /api/sedes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#16A34A;fontColor=#15803D;strokeWidth=2;" edge="1" parent="1" source="node_modal_new" target="node_post_handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1035" y="775" />
+              <mxPoint x="1035" y="572" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Guardado de Edición -> PATCH /api/sedes -->
+        <mxCell id="edge_cross_save_edit" value="Submit: PATCH /api/sedes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#9333EA;fontColor=#7E22CE;strokeWidth=2;" edge="1" parent="1" source="node_subscreen_edit" target="node_patch_handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1035" y="887" />
+              <mxPoint x="1035" y="702" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- API Handlers a Supabase Client -->
+        <mxCell id="edge_cross_api_db_get" value="SELECT *" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;fontColor=#047857;strokeWidth=2;" edge="1" parent="1" source="node_get_handler" target="node_supabase_client">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1475" y="447" />
+              <mxPoint x="1475" y="242" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="edge_cross_api_db_post" value="INSERT" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;fontColor=#047857;strokeWidth=2;" edge="1" parent="1" source="node_post_handler" target="node_supabase_client">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1475" y="572" />
+              <mxPoint x="1475" y="242" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="edge_cross_api_db_patch" value="UPDATE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#059669;fontColor=#047857;strokeWidth=2;" edge="1" parent="1" source="node_patch_handler" target="node_supabase_client">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1475" y="702" />
+              <mxPoint x="1475" y="242" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Respuesta de API a Toast en Frontend -->
+        <mxCell id="edge_cross_api_to_toast" value="Respuesta JSON &amp; Estado Actualizado" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#D97706;fontColor=#B45309;strokeWidth=2;dashed=1;" edge="1" parent="1" source="node_error_handler" target="node_toast">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1035" y="830" />
+              <mxPoint x="1035" y="1020" />
+              <mxPoint x="760" y="1020" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

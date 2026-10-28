@@ -3,18 +3,19 @@
 import React, { useState } from 'react';
 import { SedeItem, EstadoSede } from '../types/sede';
 import { X, PlusCircle, CheckCircle } from 'lucide-react';
-import { DEPARTAMENTOS_PERU } from '../lib/mockData';
 
 interface NewSedeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAdd: (newSede: Partial<SedeItem>) => Promise<void>;
+  departamentos: string[];
 }
 
 export default function NewSedeModal({
   isOpen,
   onClose,
   onAdd,
+  departamentos,
 }: NewSedeModalProps) {
   const [title, setTitle] = useState('');
   const [codigoSede, setCodigoSede] = useState('');
@@ -63,9 +64,9 @@ export default function NewSedeModal({
         setIsSubmitting(false);
         onClose();
       }, 700);
-    } catch (err) {
+    } catch {
+      // El aviso de error lo muestra la página principal
       setIsSubmitting(false);
-      alert('Error al registrar la sede');
     }
   };
 
@@ -90,7 +91,7 @@ export default function NewSedeModal({
                 Registrar Nueva Sede Judicial
               </h3>
               <p className="text-xs text-slate-500">
-                Se guardará directamente en SharePoint List <strong className="font-mono text-red-600">BD_Poder_Judicial</strong>
+                Se guardará directamente en la base de datos en la nube (Supabase)
               </p>
             </div>
           </div>
@@ -129,7 +130,7 @@ export default function NewSedeModal({
                 onChange={(e) => setDepartamento(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:bg-white focus:border-red-600 outline-none"
               >
-                {DEPARTAMENTOS_PERU.filter(d => d !== 'Todos').map(dep => (
+                {departamentos.map(dep => (
                   <option key={dep} value={dep}>{dep}</option>
                 ))}
               </select>
@@ -256,7 +257,7 @@ export default function NewSedeModal({
               className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md shadow-red-600/20 flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-all"
             >
               {isSubmitting ? (
-                <span>Registrando en SharePoint...</span>
+                <span>Registrando en la nube...</span>
               ) : createdSuccess ? (
                 <>
                   <CheckCircle className="w-4 h-4" />

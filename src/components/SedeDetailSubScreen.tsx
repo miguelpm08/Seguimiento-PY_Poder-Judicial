@@ -14,14 +14,14 @@ import {
   Check,
   AlertTriangle
 } from 'lucide-react';
-import { DEPARTAMENTOS_PERU } from '../lib/mockData';
-import { formatMRC, getMRCForSede } from '../lib/mrcData';
+import { formatMRC } from '../lib/format';
 
 interface SedeDetailSubScreenProps {
   sede: SedeItem | null;
   isOpen: boolean;
   onClose: () => void;
   onSave: (updatedSede: SedeItem) => Promise<void>;
+  readOnly?: boolean; // Rol lector: puede consultar pero no guardar (la API también lo bloquea)
 }
 
 export default function SedeDetailSubScreen({
@@ -29,6 +29,7 @@ export default function SedeDetailSubScreen({
   isOpen,
   onClose,
   onSave,
+  readOnly = false,
 }: SedeDetailSubScreenProps) {
   const [formData, setFormData] = useState<SedeItem | null>(sede ? { ...sede } : null);
   const [isSaving, setIsSaving] = useState(false);
@@ -84,7 +85,7 @@ export default function SedeDetailSubScreen({
 
   // Manejador de solicitud de cierre
   const handleRequestClose = () => {
-    if (checkHasChanges()) {
+    if (!readOnly && checkHasChanges()) {
       setShowUnsavedModal(true);
     } else {
       onClose();
@@ -99,8 +100,8 @@ export default function SedeDetailSubScreen({
       await onSave(formData);
       setShowUnsavedModal(false);
       onClose();
-    } catch (err) {
-      alert('Error al guardar los cambios');
+    } catch {
+      // El aviso de error lo muestra la página principal; el panel queda abierto
     } finally {
       setIsSaving(false);
     }
@@ -160,7 +161,7 @@ export default function SedeDetailSubScreen({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData) return;
+    if (!formData || readOnly) return;
 
     setIsSaving(true);
     try {
@@ -169,9 +170,9 @@ export default function SedeDetailSubScreen({
       setTimeout(() => {
         setIsSaving(false);
       }, 1500);
-    } catch (err) {
+    } catch {
+      // El aviso de error lo muestra la página principal
       setIsSaving(false);
-      alert('Error al guardar los cambios');
     }
   };
 
@@ -418,7 +419,7 @@ export default function SedeDetailSubScreen({
                   </label>
                   <button
                     type="button"
-                    onClick={() => handleCopy(formatMRC(formData.mrc ?? getMRCForSede(formData.codigoSede)), 'mrc')}
+                    onClick={() => handleCopy(formatMRC(formData.mrc), 'mrc')}
                     className="inline-flex items-center gap-1 text-[10px] text-emerald-700 hover:text-emerald-900 bg-emerald-100/80 hover:bg-emerald-200 px-2 py-0.5 rounded-md transition-colors font-medium cursor-pointer"
                     title="Copiar MRC"
                   >
@@ -438,7 +439,7 @@ export default function SedeDetailSubScreen({
                 <input
                   type="text"
                   readOnly
-                  value={formatMRC(formData.mrc ?? getMRCForSede(formData.codigoSede))}
+                  value={formatMRC(formData.mrc)}
                   className="w-full px-3.5 py-2 bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-300 rounded-xl font-mono font-black text-emerald-900 cursor-text select-text focus:outline-none focus:ring-1 focus:ring-emerald-400 shadow-2xs transition-colors"
                   title="Selecciona o copia el texto"
                 />
@@ -671,6 +672,7 @@ export default function SedeDetailSubScreen({
             >
               Cerrar
             </button>
+            {!readOnly && (
             <button
               type="submit"
               disabled={isSaving}
@@ -693,6 +695,7 @@ export default function SedeDetailSubScreen({
                 </>
               )}
             </button>
+            )}
           </div>
 
         </form>

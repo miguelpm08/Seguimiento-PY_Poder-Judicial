@@ -1,8 +1,13 @@
 const XLSX = require('xlsx');
 const fs = require('fs');
 
-const SUPABASE_URL = 'https://unkabxrfxupsvqtwzeqi.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_2f_7xeAxzWUl0IDvLUfIMQ_RdnRmCxI';
+// Ejecutar con: node --env-file=.env.local scripts/sync_excel_to_supabase.js
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY;
+if (!SUPABASE_URL || !SUPABASE_KEY) {
+  console.error('Faltan SUPABASE_URL y SUPABASE_SECRET_KEY en .env.local');
+  process.exit(1);
+}
 
 // Convertir fecha de Excel a YYYY-MM-DD
 function parseExcelDate(rawDate) {
@@ -93,7 +98,7 @@ async function run() {
       newEstado,
       currentFecha: spSede.fecha_programada,
       newFecha,
-      mrc: isNaN(mrc) ? 98.39 : Math.round(mrc * 100) / 100
+      mrc: isNaN(mrc) ? null : Math.round(mrc * 100) / 100
     });
   }
 
@@ -111,6 +116,8 @@ async function run() {
       fecha_programada: item.newFecha,
       updated_at: new Date().toISOString()
     };
+    // Solo se envía el MRC cuando el Excel trae un monto válido (requiere la columna mrc: supabase/001_agregar_columna_mrc.sql)
+    if (item.mrc !== null) patchBody.mrc = item.mrc;
 
     try {
       const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/sedes?id=eq.${encodeURIComponent(item.id)}`, {

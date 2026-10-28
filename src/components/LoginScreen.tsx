@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import { UsuarioSesion } from '@/types/auth';
 import { ShieldCheck, Lock, User, ArrowRight, AlertCircle, Building2, Network } from 'lucide-react';
 
 interface LoginScreenProps {
-  onLoginSuccess: (username: string) => void;
+  onLoginSuccess: (usuario: UsuarioSesion) => void;
 }
 
 export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
@@ -13,23 +14,32 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  // La validación ocurre en el servidor contra Supabase Auth; el navegador no conoce ninguna contraseña
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setIsLoading(true);
 
-    setTimeout(() => {
-      const cleanUser = username.trim().toLowerCase();
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario: username.trim().toLowerCase(), password }),
+      });
+      const data = await res.json().catch(() => null);
 
-      if (cleanUser === 'miguel' && password === 'Miguel1234') {
-        onLoginSuccess('Miguel');
-      } else if (cleanUser === 'rodrigo' && password === 'rodrigo123') {
-        onLoginSuccess('Rodrigo');
-      } else {
-        setError('Credenciales incorrectas. Verifique su usuario y contraseña.');
+      if (!res.ok || !data?.success || !data.usuario) {
+        setError(data?.error || 'No se pudo iniciar sesión. Intente nuevamente.');
         setIsLoading(false);
+        return;
       }
-    }, 350);
+
+      setPassword('');
+      onLoginSuccess(data.usuario);
+    } catch {
+      setError('No se pudo conectar con el servidor. Verifique su conexión.');
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -89,7 +99,7 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Ej. Miguel o Rodrigo"
+                  placeholder="Ej. mpando"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 transition-all"
                 />
               </div>

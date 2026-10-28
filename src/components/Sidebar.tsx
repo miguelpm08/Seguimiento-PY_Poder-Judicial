@@ -7,22 +7,29 @@ import {
   RefreshCw,
   LogOut,
 } from 'lucide-react';
+import { Rol } from '@/types/auth';
+
+const ETIQUETA_ROL: Record<Rol, string> = {
+  admin: 'Administrador',
+  editor: 'Editor',
+  lector: 'Solo lectura',
+};
 
 interface SidebarProps {
   activeTab: 'sedes' | 'dashboard';
   onSelectTab: (tab: 'sedes' | 'dashboard') => void;
   username: string;
+  rol: Rol;
   onLogout: () => void;
-  onOpenConfig?: () => void;
   onRefreshData: () => void;
   isRefreshing: boolean;
-  isLiveSharePoint?: boolean;
 }
 
 export default function Sidebar({
   activeTab,
   onSelectTab,
   username,
+  rol,
   onLogout,
   onRefreshData,
   isRefreshing,
@@ -97,7 +104,7 @@ export default function Sidebar({
             </div>
             <div className="text-left">
               <p className="font-semibold text-xs text-white leading-tight">{username}</p>
-              <p className="text-[10px] font-medium text-slate-400">ON Empresas</p>
+              <p className="text-[10px] font-medium text-slate-400">ON Empresas • {ETIQUETA_ROL[rol]}</p>
             </div>
           </div>
           <button

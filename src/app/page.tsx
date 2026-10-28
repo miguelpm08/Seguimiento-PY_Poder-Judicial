@@ -1,35 +1,33 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { SedeItem, EstadoSede } from '@/types/sede';
-import { INITIAL_SEDES } from '@/lib/mockData';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { SedeItem } from '@/types/sede';
+import { UsuarioSesion, puedeCrear, puedeEditar } from '@/types/auth';
 import LoginScreen from '@/components/LoginScreen';
 import Sidebar from '@/components/Sidebar';
 import SedesTable from '@/components/SedesTable';
 import DashboardPage from '@/components/DashboardPage';
 import SedeDetailSubScreen from '@/components/SedeDetailSubScreen';
 import NewSedeModal from '@/components/NewSedeModal';
-import ConfigTokenModal from '@/components/ConfigTokenModal';
-import { CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
+import { CheckCircle2, AlertCircle, CloudOff, RefreshCw } from 'lucide-react';
 
 export default function Home() {
-  const [user, setUser] = useState<string | null>(null);
-  const [token, setToken] = useState<string>('');
-  const [sedes, setSedes] = useState<SedeItem[]>(INITIAL_SEDES);
+  const [user, setUser] = useState<UsuarioSesion | null>(null);
+  const [sedes, setSedes] = useState<SedeItem[]>([]);
   const [activeTab, setActiveTab] = useState<'sedes' | 'dashboard'>('dashboard');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [isLiveSharePoint, setIsLiveSharePoint] = useState<boolean>(true);
-  const [cloudSource, setCloudSource] = useState<'supabase' | 'sharepoint' | 'sample'>('supabase');
+  // Error de conexión con Supabase: la app no muestra datos locales de respaldo
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
 
   // Sub-pantalla de detalle de sede seleccionada
   const [selectedSedeForSubScreen, setSelectedSedeForSubScreen] = useState<SedeItem | null>(null);
   const [isSubScreenOpen, setIsSubScreenOpen] = useState<boolean>(false);
 
-  // Modals auxiliares
+  // Modal de nueva sede
   const [isNewOpen, setIsNewOpen] = useState<boolean>(false);
-  const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
 
   // Notificación flotante (Toast)
   const showNotification = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
@@ -39,111 +37,87 @@ export default function Home() {
     }, 4000);
   };
 
-  // Cargar usuario y token de sesión
-  useEffect(() => {
-    const savedUser = localStorage.getItem('pj_user');
-    const savedToken = localStorage.getItem('pj_sp_token');
-
-    if (savedUser) setUser(savedUser);
-    if (savedToken) setToken(savedToken);
-
-    setIsLoading(false);
+  // Sesión expirada o revocada en el servidor: se vuelve a la pantalla de login
+  const handleSessionExpired = useCallback(() => {
+    setUser(null);
+    setSedes([]);
+    setHasLoaded(false);
+    setLoadError(null);
   }, []);
 
-  // Consultar Supabase / SharePoint o Mock Data con soporte de persistencia local
-  const loadData = useCallback(async (activeToken: string) => {
+  // Recuperar la sesión desde la cookie segura del servidor
+  useEffect(() => {
+    // Limpieza de claves heredadas (login local, SharePoint y ediciones locales)
+    localStorage.removeItem('pj_user');
+    localStorage.removeItem('pj_sp_token');
+    localStorage.removeItem('pj_local_edits');
+
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data?.success && data.usuario) setUser(data.usuario);
+      })
+      .catch(() => null)
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  // Consultar las sedes en Supabase (única fuente de datos)
+  const loadData = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      const query = activeToken ? `?token=${encodeURIComponent(activeToken)}` : '';
-      const res = await fetch(`/api/sharepoint${query}`);
-      const data = await res.json();
+      const res = await fetch('/api/sedes', { cache: 'no-store' });
+      if (res.status === 401) {
+        handleSessionExpired();
+        return;
+      }
+      const data = await res.json().catch(() => null);
 
-      let baseSedes = INITIAL_SEDES;
-      let isLive = false;
-      let sourceName: 'supabase' | 'sharepoint' | 'sample' = 'sample';
-
-      if (data.success && data.sedes) {
-        baseSedes = data.sedes;
-        isLive = data.source === 'supabase' || data.source === 'sharepoint';
-        sourceName = (data.source as any) || 'sample';
+      if (!res.ok || !data?.success || !Array.isArray(data.sedes)) {
+        throw new Error(data?.error || `Error ${res.status} al consultar la base de datos.`);
       }
 
-      // Fusionar con ediciones locales persistidas para nunca perder cambios
-      try {
-        const rawEdits = typeof window !== 'undefined' ? localStorage.getItem('pj_local_edits') : null;
-        if (rawEdits) {
-          const editsMap: Record<string, SedeItem> = JSON.parse(rawEdits);
-          baseSedes = baseSedes.map(s => editsMap[s.id] ? { ...s, ...editsMap[s.id] } : s);
-        }
-      } catch (e) {
-        console.warn('Error al aplicar ediciones locales:', e);
-      }
-
-      setSedes(baseSedes);
-      setIsLiveSharePoint(isLive);
-      setCloudSource(sourceName);
-
+      setSedes(data.sedes);
+      setLoadError(null);
       showNotification('Sedes judiciales actualizadas en tiempo real', 'success');
     } catch (err) {
       console.error(err);
-      let fallbackSedes = INITIAL_SEDES;
-      try {
-        const rawEdits = typeof window !== 'undefined' ? localStorage.getItem('pj_local_edits') : null;
-        if (rawEdits) {
-          const editsMap: Record<string, SedeItem> = JSON.parse(rawEdits);
-          fallbackSedes = fallbackSedes.map(s => editsMap[s.id] ? { ...s, ...editsMap[s.id] } : s);
-        }
-      } catch (e) {}
-      setSedes(fallbackSedes);
-      setIsLiveSharePoint(false);
-      setCloudSource('sample');
+      setSedes([]);
+      setLoadError((err instanceof Error && err.message) || 'No se pudo conectar con la base de datos en la nube.');
     } finally {
+      setHasLoaded(true);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [handleSessionExpired]);
 
   useEffect(() => {
     if (user) {
-      loadData(token);
+      loadData();
     }
-  }, [user, token, loadData]);
+  }, [user, loadData]);
+
+  // Departamentos disponibles, obtenidos de las sedes cargadas desde Supabase
+  const departamentos = useMemo(
+    () => Array.from(new Set(sedes.map(s => s.departamento).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es')),
+    [sedes]
+  );
 
   // Manejo de Login y Logout
-  const handleLoginSuccess = (username: string) => {
-    setUser(username);
-    localStorage.setItem('pj_user', username);
-    showNotification(`Bienvenido, ${username}. Plataforma ON Empresas iniciada.`, 'info');
+  const handleLoginSuccess = (usuario: UsuarioSesion) => {
+    setUser(usuario);
+    showNotification(`Bienvenido, ${usuario.nombre}. Plataforma ON Empresas iniciada.`, 'info');
   };
 
-  const handleLogout = () => {
-    setUser(null);
-    localStorage.removeItem('pj_user');
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
+    handleSessionExpired();
   };
 
-  // Guardar token
-  const handleSaveToken = (newToken: string) => {
-    setToken(newToken);
-    if (newToken) {
-      localStorage.setItem('pj_sp_token', newToken);
-    } else {
-      localStorage.removeItem('pj_sp_token');
-    }
-    loadData(newToken);
-  };
-
-  // Probar conexión en modal
-  const handleTestConnection = async (tokenToTest: string) => {
-    try {
-      const res = await fetch(`/api/sharepoint?token=${encodeURIComponent(tokenToTest)}`);
-      const data = await res.json();
-      if (data.source === 'sharepoint') {
-        return { success: true, message: `¡Conexión Exitosa! Se encontraron ${data.sedes?.length || 0} sedes en BD_Poder_Judicial.` };
-      } else {
-        return { success: false, message: data.error || 'No se pudo conectar a la lista con ese token.' };
-      }
-    } catch (e: any) {
-      return { success: false, message: e.message || 'Error de red.' };
-    }
+  // Mensaje de error de guardado; si la sesión expiró, además se vuelve al login
+  const failRequest = (res: Response | null, data: { error?: string } | null, fallback: string): never => {
+    const message = data?.error || fallback;
+    showNotification(message, 'error');
+    if (res?.status === 401) handleSessionExpired();
+    throw new Error(message);
   };
 
   // Abrir sub-pantalla al hacer clic en cualquier sede
@@ -152,100 +126,68 @@ export default function Home() {
     setIsSubScreenOpen(true);
   };
 
-  // Guardar edición de sede desde la sub-pantalla
+  // Guardar edición de sede: solo se refleja en pantalla cuando Supabase confirma el guardado
   const handleSaveSede = async (updatedSede: SedeItem) => {
-    // 1. Actualización optimista inmediata en memoria
-    setSedes(prev => prev.map(s => s.id === updatedSede.id ? updatedSede : s));
-    setSelectedSedeForSubScreen(updatedSede);
+    const res = await fetch('/api/sedes', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        itemId: updatedSede.id,
+        fields: {
+          title: updatedSede.title,
+          codigoSede: updatedSede.codigoSede,
+          corte: updatedSede.corte,
+          distritoJudicial: updatedSede.distritoJudicial,
+          circuito: updatedSede.circuito,
+          departamento: updatedSede.departamento,
+          provincia: updatedSede.provincia,
+          direccion: updatedSede.direccion,
+          coordenadas: updatedSede.coordenadas,
+          anchoBanda: updatedSede.anchoBanda,
+          estado: updatedSede.estado,
+          fechaProgramada: updatedSede.fechaProgramada,
+          responsable: updatedSede.responsable,
+          tipoVisita: updatedSede.tipoVisita,
+          observaciones: updatedSede.observaciones,
+        },
+      }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
 
-    // 2. Guardar en almacenamiento persistente local para no perder cambios nunca
-    try {
-      if (typeof window !== 'undefined') {
-        const rawEdits = localStorage.getItem('pj_local_edits');
-        const editsMap: Record<string, SedeItem> = rawEdits ? JSON.parse(rawEdits) : {};
-        editsMap[updatedSede.id] = updatedSede;
-        localStorage.setItem('pj_local_edits', JSON.stringify(editsMap));
-      }
-    } catch (err) {
-      console.warn('Error guardando en localStorage:', err);
+    if (!res?.ok || !data?.success) {
+      failRequest(res, data, 'No se pudo guardar en la base de datos en la nube.');
     }
 
-    // 3. Sincronizar en SharePoint Online vía Microsoft Graph
-    try {
-      await fetch('/api/sharepoint', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token,
-          itemId: updatedSede.id,
-          fields: {
-            title: updatedSede.title,
-            codigoSede: updatedSede.codigoSede,
-            corte: updatedSede.corte,
-            distritoJudicial: updatedSede.distritoJudicial,
-            circuito: updatedSede.circuito,
-            departamento: updatedSede.departamento,
-            provincia: updatedSede.provincia,
-            direccion: updatedSede.direccion,
-            coordenadas: updatedSede.coordenadas,
-            ipRouter: updatedSede.ipRouter,
-            anchoBanda: updatedSede.anchoBanda,
-            estado: updatedSede.estado,
-            fechaProgramada: updatedSede.fechaProgramada,
-            responsable: updatedSede.responsable,
-            tipoVisita: updatedSede.tipoVisita,
-            observaciones: updatedSede.observaciones,
-          },
-        }),
-      });
-      showNotification(`Sede "${updatedSede.title}" guardada correctamente.`, 'success');
-    } catch (e) {
-      console.error(e);
-      showNotification('Guardado localmente. Pendiente de sincronización.', 'info');
-    }
+    const savedSede = { ...updatedSede, updatedBy: user?.usuario, lastModified: new Date().toISOString() };
+    setSedes(prev => prev.map(s => s.id === updatedSede.id ? savedSede : s));
+    setSelectedSedeForSubScreen(savedSede);
+    showNotification(`Sede "${updatedSede.title}" guardada correctamente.`, 'success');
   };
 
-  // Crear nueva sede
+  // Crear nueva sede: se agrega a la lista con los datos que devuelve Supabase
   const handleAddSede = async (newSedeData: Partial<SedeItem>) => {
-    const tempId = String(Date.now());
-    const optimisticSede: SedeItem = {
-      id: tempId,
-      title: newSedeData.title || 'Nueva Sede Judicial',
-      codigoSede: newSedeData.codigoSede,
-      corte: newSedeData.corte,
-      distritoJudicial: newSedeData.distritoJudicial || newSedeData.corte,
-      circuito: newSedeData.circuito,
-      departamento: newSedeData.departamento || 'Lima',
-      provincia: newSedeData.provincia,
-      direccion: newSedeData.direccion,
-      coordenadas: newSedeData.coordenadas,
-      estado: newSedeData.estado || 'Pendiente',
-      fechaProgramada: newSedeData.fechaProgramada,
-      responsable: newSedeData.responsable,
-      tipoVisita: newSedeData.tipoVisita || 'Migración',
-      observaciones: newSedeData.observaciones,
-    };
+    const res = await fetch('/api/sedes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          ...newSedeData,
+          title: newSedeData.title || 'Nueva Sede Judicial',
+          distritoJudicial: newSedeData.distritoJudicial || newSedeData.corte,
+          departamento: newSedeData.departamento || 'Lima',
+          estado: newSedeData.estado || 'Pendiente',
+          tipoVisita: newSedeData.tipoVisita || 'Migración',
+        },
+      }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
 
-    setSedes(prev => [optimisticSede, ...prev]);
-
-    try {
-      const res = await fetch('/api/sharepoint', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          token,
-          fields: optimisticSede,
-        }),
-      });
-      const data = await res.json();
-      if (data.id) {
-        setSedes(prev => prev.map(s => s.id === tempId ? { ...s, id: data.id } : s));
-      }
-      showNotification(`Sede "${optimisticSede.title}" registrada con éxito.`, 'success');
-    } catch (e) {
-      console.error(e);
-      showNotification('Error al registrar sede.', 'error');
+    if (!res?.ok || !data?.success || !data.sede) {
+      failRequest(res, data, 'No se pudo registrar la sede en la base de datos en la nube.');
     }
+
+    setSedes(prev => [data.sede as SedeItem, ...prev]);
+    showNotification(`Sede "${data.sede.title}" registrada con éxito.`, 'success');
   };
 
   if (isLoading) {
@@ -260,6 +202,7 @@ export default function Home() {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   }
 
+
   return (
     <div className="min-h-screen bg-slate-50 flex font-sans selection:bg-red-600 selection:text-white">
       
@@ -267,12 +210,11 @@ export default function Home() {
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        username={user}
+        username={user.nombre}
+        rol={user.rol}
         onLogout={handleLogout}
-        onOpenConfig={() => setIsConfigOpen(true)}
-        onRefreshData={() => loadData(token)}
+        onRefreshData={loadData}
         isRefreshing={isRefreshing}
-        isLiveSharePoint={isLiveSharePoint}
       />
 
       {/* 2. Área de Contenido Principal (Usa TODO el ancho disponible) */}
@@ -292,7 +234,7 @@ export default function Home() {
 
           <div className="flex items-center gap-3">
             <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200">
-              {activeTab === 'dashboard' ? 'Dashboards & KPIs' : 'Gestión de Sedes (745 Sedes)'}
+              {activeTab === 'dashboard' ? 'Dashboards & KPIs' : `Gestión de Sedes (${sedes.length} Sedes)`}
             </span>
           </div>
         </header>
@@ -319,11 +261,36 @@ export default function Home() {
 
         {/* Vista dinámica: Lista de Sedes en página única o Dashboards */}
         <main className="flex-1 w-full px-6 sm:px-8 py-6">
-          {activeTab === 'sedes' ? (
+          {loadError ? (
+            <div className="max-w-lg mx-auto mt-16 bg-white border border-slate-200 rounded-md p-6 text-center">
+              <CloudOff className="w-8 h-8 text-slate-400 mx-auto" />
+              <h3 className="mt-3 text-sm font-semibold text-slate-900">
+                No se pudo cargar la información desde la nube
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">{loadError}</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Verifica tu conexión a Internet y vuelve a intentarlo.
+              </p>
+              <button
+                onClick={loadData}
+                disabled={isRefreshing}
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span>{isRefreshing ? 'Conectando...' : 'Reintentar'}</span>
+              </button>
+            </div>
+          ) : !hasLoaded ? (
+            <div className="flex items-center justify-center gap-2.5 mt-16 text-xs text-slate-500">
+              <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div>
+              <span>Cargando sedes desde la nube...</span>
+            </div>
+          ) : activeTab === 'sedes' ? (
             <SedesTable
               sedes={sedes}
+              departamentos={departamentos}
               onSelectSede={handleOpenSedeSubScreen}
-              onNewSede={() => setIsNewOpen(true)}
+              onNewSede={puedeCrear(user.rol) ? () => setIsNewOpen(true) : undefined}
             />
           ) : (
             <DashboardPage
@@ -350,6 +317,7 @@ export default function Home() {
           setSelectedSedeForSubScreen(null);
         }}
         onSave={handleSaveSede}
+        readOnly={!puedeEditar(user.rol)}
       />
 
       {/* Modal Crear Nueva Sede */}
@@ -357,15 +325,7 @@ export default function Home() {
         isOpen={isNewOpen}
         onClose={() => setIsNewOpen(false)}
         onAdd={handleAddSede}
-      />
-
-      {/* Modal Configuración de Token */}
-      <ConfigTokenModal
-        isOpen={isConfigOpen}
-        onClose={() => setIsConfigOpen(false)}
-        token={token}
-        onSaveToken={handleSaveToken}
-        onTestConnection={handleTestConnection}
+        departamentos={departamentos}
       />
 
     </div>

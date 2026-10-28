@@ -18,17 +18,18 @@ import {
   ChevronRight,
   AlertOctagon
 } from 'lucide-react';
-import { DEPARTAMENTOS_PERU } from '../lib/mockData';
-import { formatMRC, getMRCForSede } from '../lib/mrcData';
+import { formatMRC } from '../lib/format';
 
 interface SedesTableProps {
   sedes: SedeItem[];
+  departamentos: string[];
   onSelectSede: (sede: SedeItem) => void;
-  onNewSede: () => void;
+  onNewSede?: () => void; // Sin función (rol sin permiso de creación) no se muestra el botón
 }
 
 export default function SedesTable({
   sedes,
+  departamentos,
   onSelectSede,
   onNewSede,
 }: SedesTableProps) {
@@ -110,34 +111,44 @@ export default function SedesTable({
       'Observaciones'
     ];
 
+    // Escapa comillas y neutraliza f\u00F3rmulas (=, +, -, @) para que Excel no ejecute contenido malicioso;
+    // los valores num\u00E9ricos como coordenadas negativas se mantienen tal cual
+    const csvCell = (value: unknown) => {
+      let text = String(value ?? '');
+      if (/^[=+\-@\t\r]/.test(text) && !/^-?\d[\d.,\s-]*$/.test(text)) {
+        text = `'${text}`;
+      }
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
     const rows = filteredSedes.map(s => [
-      `"${s.id}"`,
-      `"${s.codigoSede || ''}"`,
-      `"${s.title.replace(/"/g, '""')}"`,
-      `"${(s.corte || s.distritoJudicial || '').replace(/"/g, '""')}"`,
-      `"${s.circuito || ''}"`,
-      `"${s.departamento}"`,
-      `"${s.provincia || ''}"`,
-      `"${(s.direccion || '').replace(/"/g, '""')}"`,
-      `"${s.coordenadas || ''}"`,
-      `"${s.estado}"`,
-      `"${s.fechaProgramada || ''}"`,
-      `"${s.responsable || ''}"`,
-      `"${s.tipoVisita || ''}"`,
-      `"${s.mrc ?? getMRCForSede(s.codigoSede)}"`,
-      `"${(s.observaciones || '').replace(/"/g, '""')}"`
-    ]);
+      s.id,
+      s.codigoSede,
+      s.title,
+      s.corte || s.distritoJudicial,
+      s.circuito,
+      s.departamento,
+      s.provincia,
+      s.direccion,
+      s.coordenadas,
+      s.estado,
+      s.fechaProgramada,
+      s.responsable,
+      s.tipoVisita,
+      s.mrc,
+      s.observaciones
+    ].map(csvCell));
 
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" 
-      + [headers.join(';'), ...rows.map(e => e.join(';'))].join('\n');
+    const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(e => e.join(';'))].join('\n');
 
-    const encodedUri = encodeURI(csvContent);
+    const url = URL.createObjectURL(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `ON_Empresas_Sedes_PJ_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const getStatusBadge = (status: EstadoSede) => {
@@ -185,13 +196,15 @@ export default function SedesTable({
               <span>Exportar Excel</span>
             </button>
 
-            <button
-              onClick={onNewSede}
-              className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Nueva Sede</span>
-            </button>
+            {onNewSede && (
+              <button
+                onClick={onNewSede}
+                className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Nueva Sede</span>
+              </button>
+            )}
           </div>
 
         </div>
@@ -210,7 +223,7 @@ export default function SedesTable({
             className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs font-normal text-slate-700 outline-none focus:border-slate-500"
           >
             <option value="Todos">Región: Todas</option>
-            {DEPARTAMENTOS_PERU.filter(d => d !== 'Todos').map(dep => (
+            {departamentos.map(dep => (
               <option key={dep} value={dep}>{dep}</option>
             ))}
           </select>
@@ -379,7 +392,7 @@ export default function SedesTable({
 
                     {/* MRC (Soles) */}
                     <td className="py-2 px-3 whitespace-nowrap font-mono text-xs font-semibold text-slate-900 text-right tabular-nums">
-                      {formatMRC(sede.mrc ?? getMRCForSede(sede.codigoSede))}
+                      {formatMRC(sede.mrc)}
                     </td>
                   </tr>
                 ))

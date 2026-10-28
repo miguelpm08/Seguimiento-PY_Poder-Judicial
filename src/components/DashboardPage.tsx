@@ -21,7 +21,7 @@ import {
   ArrowUpRight,
   DollarSign
 } from 'lucide-react';
-import { formatMRC, getMRCForSede } from '../lib/mrcData';
+import { formatMRC } from '../lib/format';
 
 interface DashboardPageProps {
   sedes: SedeItem[];
@@ -39,10 +39,10 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
   const observadas = sedes.filter(s => s.estado === 'Observado').length;
 
   // Cálculos Financieros de MRC (Cargo Mensual Recurrente en Soles)
-  const totalMRC = sedes.reduce((sum, s) => sum + (s.mrc ?? getMRCForSede(s.codigoSede)), 0);
+  const totalMRC = sedes.reduce((sum, s) => sum + (s.mrc ?? 0), 0);
   const validadoMRC = sedes
     .filter(s => s.estado === 'Validado' || s.estado === 'Migrado')
-    .reduce((sum, s) => sum + (s.mrc ?? getMRCForSede(s.codigoSede)), 0);
+    .reduce((sum, s) => sum + (s.mrc ?? 0), 0);
   const pendienteMRC = Math.max(0, totalMRC - validadoMRC);
   const pctValidadoMRC = totalMRC > 0 ? Math.round((validadoMRC / totalMRC) * 100) : 0;
   const pctPendienteMRC = 100 - pctValidadoMRC;
@@ -58,7 +58,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
   sedes.forEach(s => {
     const sec = (s.sector || 'CENTRO').toUpperCase();
     const targetSec = mrcPorSector[sec] ? sec : 'CENTRO';
-    const amount = s.mrc ?? getMRCForSede(s.codigoSede);
+    const amount = s.mrc ?? 0;
     mrcPorSector[targetSec].total += amount;
     mrcPorSector[targetSec].count += 1;
     if (s.estado === 'Validado' || s.estado === 'Migrado') {
@@ -70,7 +70,7 @@ export default function DashboardPage({ sedes, onSelectSede }: DashboardPageProp
   const mrcPorCorte: Record<string, number> = {};
   sedes.forEach(s => {
     const corte = (s.corte || s.distritoJudicial || 'Otras Cortes').trim();
-    const amount = s.mrc ?? getMRCForSede(s.codigoSede);
+    const amount = s.mrc ?? 0;
     mrcPorCorte[corte] = (mrcPorCorte[corte] || 0) + amount;
   });
   const topCortesMRC = Object.entries(mrcPorCorte)
