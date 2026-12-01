@@ -228,14 +228,14 @@ export default function SedeDetailSubScreen({
   return (
     <div
       onClick={handleRequestClose}
-      className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-fadeIn cursor-pointer"
+      className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 cursor-default"
+        className="w-[min(85vw,calc(85vh*16/9))] h-[min(85vh,calc(85vw*9/16))] max-md:w-[95vw] max-md:h-[90vh] bg-white rounded-xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden cursor-default"
       >
         {/* Cabecera */}
-        <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -261,9 +261,11 @@ export default function SedeDetailSubScreen({
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+        <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col text-xs">
+          <div className="flex-1 min-h-0 overflow-y-auto p-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* SECCIÓN 1: IDENTIFICACIÓN, PROYECTO & MRC */}
-          <div className="p-5 rounded-md bg-slate-50 border border-slate-200 space-y-4">
+          <div className="lg:col-span-7 p-5 rounded-md bg-slate-50 border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
               <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-red-600" />
@@ -472,7 +474,7 @@ export default function SedeDetailSubScreen({
           </div>
 
           {/* SECCIÓN 2: UBICACIÓN GEOGRÁFICA */}
-          <div className="p-5 rounded-md bg-white border border-slate-200 space-y-4">
+          <div className="lg:col-span-5 p-5 rounded-md bg-white border border-slate-200 space-y-4">
             <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
               <MapPin className="w-4 h-4 text-red-600" />
               <span>Ubicación Geográfica & Dirección</span>
@@ -559,18 +561,18 @@ export default function SedeDetailSubScreen({
 
           {/* SECCIÓN 3: CAMPOS PROPIOS DEL PROYECTO */}
           {camposPropios.length > 0 && (
-            <div className="p-5 rounded-md bg-white border border-slate-200 space-y-4">
+            <div className="lg:col-span-12 p-5 rounded-md bg-white border border-slate-200 space-y-4">
               <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
                 <Layers className="w-4 h-4 text-red-600" />
                 <span>Datos Propios de {proyectoActual?.nombre}</span>
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {camposPropios.map((campo) => {
                   const val = formData.datosProyecto?.[campo.key] || '';
                   const isFull = campo.type === 'textarea';
                   return (
-                    <div key={campo.key} className={isFull ? 'sm:col-span-2' : ''}>
+                    <div key={campo.key} className={isFull ? 'sm:col-span-2 lg:col-span-3' : ''}>
                       <label className="block font-bold text-slate-700 text-[11px] mb-1 uppercase">
                         {campo.label}
                       </label>
@@ -613,8 +615,11 @@ export default function SedeDetailSubScreen({
             </div>
           )}
 
-          {/* Barra inferior */}
-          <div className="pt-3 sticky bottom-0 bg-white border-t border-slate-200 flex items-center justify-end gap-3">
+            </div>
+          </div>
+
+          {/* Barra inferior fija */}
+          <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 shrink-0">
             <button
               type="button"
               onClick={handleRequestClose}
