@@ -197,11 +197,16 @@ export default function SedeDetailSubScreen({
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onEscape();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen]);
 
   const getStatusBadge = (status?: EstadoSede) => {
@@ -258,14 +263,14 @@ export default function SedeDetailSubScreen({
   return (
     <div
       onClick={handleRequestClose}
-      className="fixed inset-0 z-50 overflow-hidden bg-slate-950/65 flex items-center justify-center p-4 cursor-pointer"
+      className="fixed inset-0 z-50 overflow-hidden bg-slate-950/65 flex items-center justify-center p-2 sm:p-3 cursor-pointer overscroll-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-[min(92vw,calc(92vh*16/9))] h-[min(92vh,calc(92vw*9/16))] max-md:w-[95vw] max-md:h-[92vh] bg-white rounded-xl shadow-lg flex flex-col border border-slate-200 overflow-hidden cursor-default [contain:layout_paint]"
+        className="w-[min(96vw,calc(96vh*16/9))] h-[min(96vh,calc(96vw*9/16))] max-md:w-[96vw] max-md:h-[94vh] bg-white rounded-xl shadow-lg flex flex-col border border-slate-200 overflow-hidden cursor-default [contain:layout_paint]"
       >
         {/* Cabecera */}
-        <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -290,12 +295,13 @@ export default function SedeDetailSubScreen({
           </span>
         </div>
 
-        {/* Formulario */}
+        {/* Cuerpo dividido: 40% izquierda (Información) / 60% derecha (Histórico de Atenciones) */}
         <form onSubmit={handleSave} className="flex-1 min-h-0 flex flex-col text-xs">
-          <div className="flex-1 min-h-0 overflow-y-auto p-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+            {/* COLUMNA IZQUIERDA (40%): Toda la información del circuito */}
+            <div className="w-full lg:w-[40%] lg:shrink-0 lg:border-r border-slate-200 overflow-y-auto overscroll-contain p-5 space-y-4">
           {/* SECCIÓN 1: IDENTIFICACIÓN, PROYECTO & MRC */}
-          <div className="lg:col-span-7 p-5 rounded-md bg-slate-50 border border-slate-200 space-y-4">
+          <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3.5">
             <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
               <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-red-600" />
@@ -504,7 +510,7 @@ export default function SedeDetailSubScreen({
           </div>
 
           {/* SECCIÓN 2: UBICACIÓN GEOGRÁFICA */}
-          <div className="lg:col-span-5 p-5 rounded-md bg-white border border-slate-200 space-y-4">
+          <div className="p-4 rounded-md bg-white border border-slate-200 space-y-3.5">
             <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
               <MapPin className="w-4 h-4 text-red-600" />
               <span>Ubicación Geográfica & Dirección</span>
@@ -591,18 +597,18 @@ export default function SedeDetailSubScreen({
 
           {/* SECCIÓN 3: INFORMACIÓN ADICIONAL DEL PROYECTO */}
           {camposPropios.length > 0 && (
-            <div className="lg:col-span-12 p-5 rounded-md bg-white border border-slate-200 space-y-4">
+            <div className="p-4 rounded-md bg-white border border-slate-200 space-y-3.5">
               <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
                 <Layers className="w-4 h-4 text-red-600" />
                 <span>Información adicional</span>
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {camposPropios.map((campo) => {
                   const val = formData.datosProyecto?.[campo.key] || '';
                   const isFull = campo.type === 'textarea';
                   return (
-                    <div key={campo.key} className={isFull ? 'sm:col-span-2 lg:col-span-3' : ''}>
+                    <div key={campo.key} className={isFull ? 'sm:col-span-2' : ''}>
                       <label className="block font-bold text-slate-700 text-[11px] mb-1 uppercase">
                         {campo.label}
                       </label>
@@ -645,8 +651,11 @@ export default function SedeDetailSubScreen({
             </div>
           )}
 
-          {/* SECCIÓN 4: HISTÓRICO DE ATENCIONES DEL CIRCUITO */}
-          <div className="lg:col-span-12 p-5 rounded-md bg-white border border-slate-200 space-y-4">
+            </div>
+
+            {/* COLUMNA DERECHA (60%): Histórico de Atenciones del Circuito */}
+            <div className="w-full lg:w-[60%] flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 bg-slate-50/50 space-y-4">
+          <div className="p-5 rounded-md bg-white border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
                 <History className="w-4 h-4 text-red-600" />

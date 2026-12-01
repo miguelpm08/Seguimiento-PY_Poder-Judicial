@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useDeferredValue } from 'react';
+import React, { useState, useMemo, useDeferredValue, useEffect } from 'react';
 import { AtencionItem, ESTADOS_ATENCION, EstadoAtencion } from '@/types/atencion';
 import { SedeItem } from '@/types/sede';
 import { ProyectoItem } from '@/types/proyecto';
@@ -101,6 +101,15 @@ export default function AtencionesPage({
   const [horaFin, setHoraFin] = useState('');
   const [comentarios, setComentarios] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [modalOpen]);
 
   const deferredSearch = useDeferredValue(searchTerm);
 
