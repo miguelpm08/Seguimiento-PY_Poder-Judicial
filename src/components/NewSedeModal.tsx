@@ -103,11 +103,11 @@ export default function NewSedeModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs cursor-pointer"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white border border-slate-200 rounded-md w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden text-xs cursor-default"
+        className="bg-white border border-slate-200 rounded-md w-full max-w-2xl max-h-[90vh] flex flex-col shadow-lg overflow-hidden text-xs cursor-default [contain:layout_paint]"
       >
         {/* Cabecera */}
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">

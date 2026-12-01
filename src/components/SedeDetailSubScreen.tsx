@@ -228,11 +228,11 @@ export default function SedeDetailSubScreen({
   return (
     <div
       onClick={handleRequestClose}
-      className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn cursor-pointer"
+      className="fixed inset-0 z-50 overflow-hidden bg-slate-950/65 flex items-center justify-center p-4 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-[min(92vw,calc(92vh*16/9))] h-[min(92vh,calc(92vw*9/16))] max-md:w-[95vw] max-md:h-[92vh] bg-white rounded-xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden cursor-default"
+        className="w-[min(92vw,calc(92vh*16/9))] h-[min(92vh,calc(92vw*9/16))] max-md:w-[95vw] max-md:h-[92vh] bg-white rounded-xl shadow-lg flex flex-col border border-slate-200 overflow-hidden cursor-default [contain:layout_paint]"
       >
         {/* Cabecera */}
         <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
@@ -659,7 +659,7 @@ export default function SedeDetailSubScreen({
       {/* Modal de cambios sin guardar */}
       {showUnsavedModal && (
         <div
-          className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-60 bg-slate-950/65 flex items-center justify-center p-4"
           onClick={(e) => {
             e.stopPropagation();
             setShowUnsavedModal(false);
