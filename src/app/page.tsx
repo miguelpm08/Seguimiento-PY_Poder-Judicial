@@ -1,110 +1,211 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { SedeItem } from '@/types/sede';
+import { ProyectoItem } from '@/types/proyecto';
 import { UsuarioSesion, puedeCrear, puedeEditar } from '@/types/auth';
 import LoginScreen from '@/components/LoginScreen';
-import Sidebar from '@/components/Sidebar';
+import Sidebar, { ActiveTab } from '@/components/Sidebar';
 import SedesTable from '@/components/SedesTable';
 import DashboardPage from '@/components/DashboardPage';
+import ConfiguracionPage from '@/components/ConfiguracionPage';
 import SedeDetailSubScreen from '@/components/SedeDetailSubScreen';
 import NewSedeModal from '@/components/NewSedeModal';
 import { CheckCircle2, AlertCircle, CloudOff, RefreshCw } from 'lucide-react';
 
+const STORAGE_PROYECTO_KEY = 'on_selected_proyecto_id';
+
 export default function Home() {
   const [user, setUser] = useState<UsuarioSesion | null>(null);
+  const [proyectos, setProyectos] = useState<ProyectoItem[]>([]);
+  const [selectedProyectoId, setSelectedProyectoId] = useState<string>('');
   const [sedes, setSedes] = useState<SedeItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'sedes' | 'dashboard'>('dashboard');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  // Error de conexión con Supabase: la app no muestra datos locales de respaldo
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hasLoaded, setHasLoaded] = useState<boolean>(false);
-  const [notification, setNotification] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null);
+  const [notification, setNotification] = useState<{
+    message: string;
+    type: 'success' | 'info' | 'error';
+  } | null>(null);
 
-  // Sub-pantalla de detalle de sede seleccionada
   const [selectedSedeForSubScreen, setSelectedSedeForSubScreen] = useState<SedeItem | null>(null);
   const [isSubScreenOpen, setIsSubScreenOpen] = useState<boolean>(false);
-
-  // Modal de nueva sede
   const [isNewOpen, setIsNewOpen] = useState<boolean>(false);
 
-  // Notificación flotante (Toast)
-  const showNotification = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
-    setNotification({ message, type });
-    setTimeout(() => {
-      setNotification(null);
-    }, 4000);
-  };
+  const notificationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showNotification = useCallback(
+    (message: string, type: 'success' | 'info' | 'error' = 'success') => {
+      if (notificationTimer.current) clearTimeout(notificationTimer.current);
+      setNotification({ message, type });
+      notificationTimer.current = setTimeout(() => setNotification(null), 4000);
+    },
+    []
+  );
 
-  // Sesión expirada o revocada en el servidor: se vuelve a la pantalla de login
+  useEffect(
+    () => () => {
+      if (notificationTimer.current) clearTimeout(notificationTimer.current);
+    },
+    []
+  );
+
   const handleSessionExpired = useCallback(() => {
     setUser(null);
+    setProyectos([]);
+    setSelectedProyectoId('');
     setSedes([]);
     setHasLoaded(false);
     setLoadError(null);
   }, []);
 
-  // Recuperar la sesión desde la cookie segura del servidor
+  // Cargar circuitos filtrados por proyectoId ('all' o UUID)
+  const loadSedes = useCallback(
+    async (proyectoId: string, silent = false) => {
+      if (!proyectoId) {
+        setSedes([]);
+        setHasLoaded(true);
+        return;
+      }
+
+      setIsRefreshing(true);
+      try {
+        const res = await fetch(`/api/sedes?proyectoId=${encodeURIComponent(proyectoId)}`, {
+          cache: 'no-store',
+        });
+        if (res.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success || !Array.isArray(data.sedes)) {
+          throw new Error(data?.error || `Error ${res.status} al consultar la base de datos.`);
+        }
+
+        setSedes(data.sedes);
+        setLoadError(null);
+        if (!silent) {
+          showNotification('Datos actualizados en tiempo real', 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        setSedes([]);
+        setLoadError(
+          (err instanceof Error && err.message) ||
+            'No se pudo conectar con la base de datos en la nube.'
+        );
+      } finally {
+        setHasLoaded(true);
+        setIsRefreshing(false);
+      }
+    },
+    [handleSessionExpired, showNotification]
+  );
+
+  // Cargar catálogo de proyectos desde Supabase y seleccionar el proyecto inicial
+  const loadProyectosAndSedes = useCallback(
+    async (usuario: UsuarioSesion, preferredProyectoId?: string) => {
+      setIsRefreshing(true);
+      try {
+        const query = puedeCrear(usuario.rol) ? '?incluirInactivos=1' : '';
+        const res = await fetch(`/api/proyectos${query}`, { cache: 'no-store' });
+        if (res.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success || !Array.isArray(data.proyectos)) {
+          throw new Error(data?.error || 'No se pudo cargar la lista de proyectos.');
+        }
+
+        const lista: ProyectoItem[] = data.proyectos;
+        setProyectos(lista);
+
+        const activos = lista.filter((p) => p.activo);
+        const saved =
+          preferredProyectoId ||
+          (typeof window !== 'undefined' ? localStorage.getItem(STORAGE_PROYECTO_KEY) || '' : '');
+
+        let nextId = '';
+        if (saved === 'all' && activos.length > 1) {
+          nextId = 'all';
+        } else if (saved && activos.some((p) => p.id === saved)) {
+          nextId = saved;
+        } else if (activos.length > 0) {
+          nextId = activos[0].id;
+        }
+
+        setSelectedProyectoId(nextId);
+        if (nextId && typeof window !== 'undefined') {
+          localStorage.setItem(STORAGE_PROYECTO_KEY, nextId);
+        }
+
+        await loadSedes(nextId, true);
+      } catch (err) {
+        console.error(err);
+        setLoadError(
+          (err instanceof Error && err.message) ||
+            'No se pudo cargar la configuración de proyectos desde Supabase.'
+        );
+        setHasLoaded(true);
+        setIsRefreshing(false);
+      }
+    },
+    [handleSessionExpired, loadSedes]
+  );
+
+  // Recuperar sesión al iniciar
   useEffect(() => {
-    // Limpieza de claves heredadas (login local, SharePoint y ediciones locales)
     localStorage.removeItem('pj_user');
     localStorage.removeItem('pj_sp_token');
     localStorage.removeItem('pj_local_edits');
 
     fetch('/api/auth/session', { cache: 'no-store' })
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (data?.success && data.usuario) setUser(data.usuario);
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success && data.usuario) {
+          setUser(data.usuario);
+          loadProyectosAndSedes(data.usuario);
+        }
       })
       .catch(() => null)
       .finally(() => setIsLoading(false));
-  }, []);
+  }, [loadProyectosAndSedes]);
 
-  // Consultar las sedes en Supabase (única fuente de datos)
-  const loadData = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      const res = await fetch('/api/sedes', { cache: 'no-store' });
-      if (res.status === 401) {
-        handleSessionExpired();
-        return;
-      }
-      const data = await res.json().catch(() => null);
+  const activeProyecto = useMemo(
+    () =>
+      selectedProyectoId && selectedProyectoId !== 'all'
+        ? proyectos.find((p) => p.id === selectedProyectoId) || null
+        : null,
+    [proyectos, selectedProyectoId]
+  );
 
-      if (!res.ok || !data?.success || !Array.isArray(data.sedes)) {
-        throw new Error(data?.error || `Error ${res.status} al consultar la base de datos.`);
-      }
-
-      setSedes(data.sedes);
-      setLoadError(null);
-      showNotification('Sedes judiciales actualizadas en tiempo real', 'success');
-    } catch (err) {
-      console.error(err);
-      setSedes([]);
-      setLoadError((err instanceof Error && err.message) || 'No se pudo conectar con la base de datos en la nube.');
-    } finally {
-      setHasLoaded(true);
-      setIsRefreshing(false);
-    }
-  }, [handleSessionExpired]);
-
-  useEffect(() => {
-    if (user) {
-      loadData();
-    }
-  }, [user, loadData]);
-
-  // Departamentos disponibles, obtenidos de las sedes cargadas desde Supabase
   const departamentos = useMemo(
-    () => Array.from(new Set(sedes.map(s => s.departamento).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es')),
+    () =>
+      Array.from(new Set(sedes.map((s) => s.departamento).filter(Boolean))).sort(
+        new Intl.Collator('es').compare
+      ),
     [sedes]
   );
 
-  // Manejo de Login y Logout
+  const handleSelectProyecto = useCallback(
+    (proyectoId: string) => {
+      setSelectedProyectoId(proyectoId);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_PROYECTO_KEY, proyectoId);
+      }
+      setIsSubScreenOpen(false);
+      setSelectedSedeForSubScreen(null);
+      loadSedes(proyectoId, false);
+    },
+    [loadSedes]
+  );
+
   const handleLoginSuccess = (usuario: UsuarioSesion) => {
     setUser(usuario);
     showNotification(`Bienvenido, ${usuario.nombre}. Plataforma ON Empresas iniciada.`, 'info');
+    loadProyectosAndSedes(usuario);
   };
 
   const handleLogout = async () => {
@@ -112,21 +213,23 @@ export default function Home() {
     handleSessionExpired();
   };
 
-  // Mensaje de error de guardado; si la sesión expiró, además se vuelve al login
-  const failRequest = (res: Response | null, data: { error?: string } | null, fallback: string): never => {
+  const failRequest = (
+    res: Response | null,
+    data: { error?: string } | null,
+    fallback: string
+  ): never => {
     const message = data?.error || fallback;
     showNotification(message, 'error');
     if (res?.status === 401) handleSessionExpired();
     throw new Error(message);
   };
 
-  // Abrir sub-pantalla al hacer clic en cualquier sede
   const handleOpenSedeSubScreen = (sede: SedeItem) => {
     setSelectedSedeForSubScreen(sede);
     setIsSubScreenOpen(true);
   };
 
-  // Guardar edición de sede: solo se refleja en pantalla cuando Supabase confirma el guardado
+  // Guardar edición de circuito
   const handleSaveSede = async (updatedSede: SedeItem) => {
     const res = await fetch('/api/sedes', {
       method: 'PATCH',
@@ -134,21 +237,23 @@ export default function Home() {
       body: JSON.stringify({
         itemId: updatedSede.id,
         fields: {
-          title: updatedSede.title,
-          codigoSede: updatedSede.codigoSede,
-          corte: updatedSede.corte,
-          distritoJudicial: updatedSede.distritoJudicial,
+          ...(puedeCrear(user?.rol) ? { proyectoId: updatedSede.proyectoId } : {}),
           circuito: updatedSede.circuito,
-          departamento: updatedSede.departamento,
-          provincia: updatedSede.provincia,
+          title: updatedSede.title,
           direccion: updatedSede.direccion,
+          servicio: updatedSede.servicio,
+          distrito: updatedSede.distrito,
+          provincia: updatedSede.provincia,
+          departamento: updatedSede.departamento,
           coordenadas: updatedSede.coordenadas,
-          anchoBanda: updatedSede.anchoBanda,
           estado: updatedSede.estado,
-          fechaProgramada: updatedSede.fechaProgramada,
-          responsable: updatedSede.responsable,
-          tipoVisita: updatedSede.tipoVisita,
-          observaciones: updatedSede.observaciones,
+          subEstado: updatedSede.subEstado,
+          jefeProyecto: updatedSede.jefeProyecto,
+          gestorProyecto: updatedSede.gestorProyecto,
+          codigoProyecto: updatedSede.codigoProyecto,
+          codigoCrm: updatedSede.codigoCrm,
+          mrc: updatedSede.mrc ?? null,
+          datosProyecto: updatedSede.datosProyecto,
         },
       }),
     }).catch(() => null);
@@ -158,36 +263,85 @@ export default function Home() {
       failRequest(res, data, 'No se pudo guardar en la base de datos en la nube.');
     }
 
-    const savedSede = { ...updatedSede, updatedBy: user?.usuario, lastModified: new Date().toISOString() };
-    setSedes(prev => prev.map(s => s.id === updatedSede.id ? savedSede : s));
+    const savedSede: SedeItem = data.sede || {
+      ...updatedSede,
+      updatedBy: user?.usuario,
+      lastModified: new Date().toISOString(),
+    };
+
+    // Si cambió de proyecto y estamos viendo un proyecto puntual, se retira de la lista actual
+    if (selectedProyectoId !== 'all' && savedSede.proyectoId !== selectedProyectoId) {
+      setSedes((prev) => prev.filter((s) => s.id !== savedSede.id));
+      setIsSubScreenOpen(false);
+      setSelectedSedeForSubScreen(null);
+      showNotification(`Circuito "${savedSede.title}" reasignado a otro proyecto.`, 'info');
+      return;
+    }
+
+    setSedes((prev) => prev.map((s) => (s.id === savedSede.id ? savedSede : s)));
     setSelectedSedeForSubScreen(savedSede);
-    showNotification(`Sede "${updatedSede.title}" guardada correctamente.`, 'success');
+    showNotification(`Circuito "${savedSede.title}" guardado correctamente.`, 'success');
   };
 
-  // Crear nueva sede: se agrega a la lista con los datos que devuelve Supabase
-  const handleAddSede = async (newSedeData: Partial<SedeItem>) => {
+  // Crear nuevo circuito
+  const handleAddSede = async (newSedeData: Partial<SedeItem> & { proyectoId: string }) => {
     const res = await fetch('/api/sedes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fields: {
-          ...newSedeData,
-          title: newSedeData.title || 'Nueva Sede Judicial',
-          distritoJudicial: newSedeData.distritoJudicial || newSedeData.corte,
-          departamento: newSedeData.departamento || 'Lima',
-          estado: newSedeData.estado || 'Pendiente',
-          tipoVisita: newSedeData.tipoVisita || 'Migración',
-        },
-      }),
+      body: JSON.stringify({ fields: newSedeData }),
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
 
     if (!res?.ok || !data?.success || !data.sede) {
-      failRequest(res, data, 'No se pudo registrar la sede en la base de datos en la nube.');
+      failRequest(res, data, 'No se pudo registrar el circuito en la base de datos.');
     }
 
-    setSedes(prev => [data.sede as SedeItem, ...prev]);
-    showNotification(`Sede "${data.sede.title}" registrada con éxito.`, 'success');
+    const created = data.sede as SedeItem;
+    if (selectedProyectoId === 'all' || created.proyectoId === selectedProyectoId) {
+      setSedes((prev) => [created, ...prev]);
+    }
+    showNotification(`Circuito "${created.title}" registrado con éxito.`, 'success');
+  };
+
+  // Crear proyecto desde Configuración
+  const handleCreateProyecto = async (
+    fields: Omit<ProyectoItem, 'id' | 'slug' | 'createdAt' | 'updatedAt' | 'updatedBy'>
+  ) => {
+    const res = await fetch('/api/proyectos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.proyecto) {
+      failRequest(res, data, 'No se pudo crear el proyecto.');
+    }
+
+    const created = data.proyecto as ProyectoItem;
+    setProyectos((prev) => [...prev, created]);
+    showNotification(`Proyecto "${created.nombre}" creado correctamente.`, 'success');
+  };
+
+  // Editar o activar/desactivar proyecto desde Configuración
+  const handleUpdateProyecto = async (
+    id: string,
+    fields: Partial<Omit<ProyectoItem, 'id' | 'slug' | 'createdAt' | 'updatedAt' | 'updatedBy'>>
+  ) => {
+    const res = await fetch('/api/proyectos', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.proyecto) {
+      failRequest(res, data, 'No se pudo actualizar el proyecto.');
+    }
+
+    const updated = data.proyecto as ProyectoItem;
+    setProyectos((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    showNotification(`Proyecto "${updated.nombre}" actualizado.`, 'success');
   };
 
   if (isLoading) {
@@ -202,53 +356,64 @@ export default function Home() {
     return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
   }
 
+  const tituloCabecera =
+    activeTab === 'configuracion'
+      ? 'CONFIGURACIÓN DE PROYECTOS'
+      : activeProyecto
+      ? activeProyecto.nombre.toUpperCase()
+      : 'TODOS LOS PROYECTOS';
 
   return (
     <div className="min-h-screen bg-slate-50 flex font-sans selection:bg-red-600 selection:text-white">
-      
-      {/* 1. Sidebar a la izquierda para navegación entre Sedes y Dashboards */}
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        proyectos={proyectos}
+        selectedProyectoId={selectedProyectoId}
+        onSelectProyecto={handleSelectProyecto}
         username={user.nombre}
         rol={user.rol}
         onLogout={handleLogout}
-        onRefreshData={loadData}
+        onRefreshData={() => loadProyectosAndSedes(user, selectedProyectoId)}
         isRefreshing={isRefreshing}
       />
 
-      {/* 2. Área de Contenido Principal (Usa TODO el ancho disponible) */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        
         {/* Barra superior */}
         <header className="h-16 bg-white border-b border-slate-200 px-6 sm:px-8 flex items-center justify-between sticky top-0 z-20">
-          <div className="flex items-center gap-3">
-            <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide">
-              PROYECTO PODER JUDICIAL
+          <div className="flex items-center gap-3 min-w-0">
+            <h2 className="text-base font-bold text-slate-900 uppercase tracking-wide truncate">
+              {tituloCabecera}
             </h2>
-            <span className="text-slate-300">|</span>
-            <span className="text-xs text-slate-500 font-medium hidden md:inline">
-              ON Empresas • Conectividad & Monitoreo Nacional
+            <span className="text-slate-300 hidden md:inline">|</span>
+            <span className="text-xs text-slate-500 font-medium hidden md:inline truncate">
+              ON Empresas • Plataforma Multi-Proyecto de Conectividad
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200">
-              {activeTab === 'dashboard' ? 'Dashboards & KPIs' : `Gestión de Sedes (${sedes.length} Sedes)`}
+              {activeTab === 'dashboard'
+                ? 'Dashboards & KPIs'
+                : activeTab === 'configuracion'
+                ? `${proyectos.filter((p) => p.activo).length} Proyectos Activos`
+                : `Circuitos (${sedes.length})`}
             </span>
           </div>
         </header>
 
-        {/* Notificación flotante (Toast) */}
+        {/* Notificación flotante */}
         {notification && (
-          <div className="fixed bottom-6 right-6 z-50 animate-bounce">
-            <div className={`flex items-center gap-2.5 px-4 py-2.5 rounded-md border text-xs font-semibold ${
-              notification.type === 'success'
-                ? 'bg-emerald-600 text-white border-emerald-700'
-                : notification.type === 'error'
-                ? 'bg-red-600 text-white border-red-700'
-                : 'bg-slate-900 text-white border-slate-800'
-            }`}>
+          <div className="fixed bottom-6 right-6 z-50">
+            <div
+              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-md border text-xs font-semibold shadow-lg ${
+                notification.type === 'success'
+                  ? 'bg-emerald-600 text-white border-emerald-700'
+                  : notification.type === 'error'
+                  ? 'bg-red-600 text-white border-red-700'
+                  : 'bg-slate-900 text-white border-slate-800'
+              }`}
+            >
               {notification.type === 'success' ? (
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
               ) : (
@@ -259,7 +424,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Vista dinámica: Lista de Sedes en página única o Dashboards */}
+        {/* Contenido principal */}
         <main className="flex-1 w-full px-6 sm:px-8 py-6">
           {loadError ? (
             <div className="max-w-lg mx-auto mt-16 bg-white border border-slate-200 rounded-md p-6 text-center">
@@ -268,11 +433,8 @@ export default function Home() {
                 No se pudo cargar la información desde la nube
               </h3>
               <p className="mt-1 text-xs text-slate-500">{loadError}</p>
-              <p className="mt-1 text-xs text-slate-400">
-                Verifica tu conexión a Internet y vuelve a intentarlo.
-              </p>
               <button
-                onClick={loadData}
+                onClick={() => loadProyectosAndSedes(user, selectedProyectoId)}
                 disabled={isRefreshing}
                 className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
@@ -283,11 +445,25 @@ export default function Home() {
           ) : !hasLoaded ? (
             <div className="flex items-center justify-center gap-2.5 mt-16 text-xs text-slate-500">
               <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div>
-              <span>Cargando sedes desde la nube...</span>
+              <span>Cargando proyectos y circuitos desde Supabase...</span>
             </div>
+          ) : activeTab === 'configuracion' && puedeCrear(user.rol) ? (
+            <ConfiguracionPage
+              proyectos={proyectos}
+              selectedProyectoId={selectedProyectoId}
+              onSelectProyecto={(id) => {
+                handleSelectProyecto(id);
+                setActiveTab('dashboard');
+              }}
+              onCreateProyecto={handleCreateProyecto}
+              onUpdateProyecto={handleUpdateProyecto}
+            />
           ) : activeTab === 'sedes' ? (
             <SedesTable
+              key={selectedProyectoId || 'none'}
               sedes={sedes}
+              proyectos={proyectos}
+              activeProyecto={activeProyecto}
               departamentos={departamentos}
               onSelectSede={handleOpenSedeSubScreen}
               onNewSede={puedeCrear(user.rol) ? () => setIsNewOpen(true) : undefined}
@@ -295,6 +471,8 @@ export default function Home() {
           ) : (
             <DashboardPage
               sedes={sedes}
+              proyectos={proyectos}
+              activeProyecto={activeProyecto}
               onSelectSede={handleOpenSedeSubScreen}
             />
           )}
@@ -302,15 +480,18 @@ export default function Home() {
 
         {/* Footer */}
         <footer className="border-t border-slate-200 bg-white px-8 py-4 flex items-center justify-between text-xs text-slate-400 font-medium">
-          <span>Poder Judicial del Perú • Proyecto de Conectividad Nacional ON Empresas</span>
+          <span>
+            {activeProyecto ? `${activeProyecto.nombre} • ` : ''}Plataforma de Gestión de Proyectos ON Empresas
+          </span>
           <span>Red Corporativa de Telecomunicaciones • ON Empresas</span>
         </footer>
-
       </div>
 
-      {/* 3. Sub-pantalla Lateral de Detalle y Edición de Sede (Requerimiento 1) */}
+      {/* Sub-pantalla Lateral de Detalle */}
       <SedeDetailSubScreen
+        key={selectedSedeForSubScreen?.id ?? 'sin-sede'}
         sede={selectedSedeForSubScreen}
+        proyectos={proyectos}
         isOpen={isSubScreenOpen}
         onClose={() => {
           setIsSubScreenOpen(false);
@@ -318,16 +499,19 @@ export default function Home() {
         }}
         onSave={handleSaveSede}
         readOnly={!puedeEditar(user.rol)}
+        canChangeProyecto={puedeCrear(user.rol)}
       />
 
-      {/* Modal Crear Nueva Sede */}
+      {/* Modal Crear Nuevo Circuito */}
       <NewSedeModal
+        key={`${selectedProyectoId}-${isNewOpen ? 'open' : 'closed'}`}
         isOpen={isNewOpen}
         onClose={() => setIsNewOpen(false)}
         onAdd={handleAddSede}
+        proyectos={proyectos}
+        defaultProyectoId={selectedProyectoId}
         departamentos={departamentos}
       />
-
     </div>
   );
 }
