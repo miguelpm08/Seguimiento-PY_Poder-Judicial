@@ -1,6 +1,7 @@
 import 'server-only';
 import { SedeItem } from '../types/sede';
 import { CampoPersonalizado, ProyectoItem, TipoCampoPersonalizado } from '../types/proyecto';
+import { AtencionItem, EstadoAtencion } from '../types/atencion';
 
 // Credenciales solo del servidor (.env.local o variables de la plataforma); nunca llegan al navegador.
 // Las tablas proyectos y sedes tienen RLS sin permisos públicos: solo la clave secreta puede leer y escribir.
@@ -418,3 +419,173 @@ export async function createSedeInSupabase(
   const created = await res.json();
   return normalizeSupabaseRow(created?.[0] ?? (body as unknown as SedeRow));
 }
+
+// ============================================================================
+// HISTÓRICO DE ATENCIONES
+// ============================================================================
+
+interface AtencionRow {
+  id: string;
+  proyecto_id: string;
+  sede_id: string;
+  circuito?: string | null;
+  sede_nombre?: string | null;
+  area: string;
+  motivo_atencion: string;
+  fecha_programacion: string;
+  estado?: string | null;
+  hora_inicio?: string | null;
+  hora_fin?: string | null;
+  comentarios?: string | null;
+  registrado_por?: string | null;
+  updated_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export function normalizeAtencionRow(row: AtencionRow): AtencionItem {
+  return {
+    id: String(row.id),
+    proyectoId: String(row.proyecto_id),
+    sedeId: String(row.sede_id),
+    circuito: row.circuito || '',
+    sedeNombre: row.sede_nombre || '',
+    area: row.area || '',
+    motivoAtencion: row.motivo_atencion || '',
+    fechaProgramacion: row.fecha_programacion || '',
+    estado: (row.estado || 'Programada') as EstadoAtencion,
+    horaInicio: row.hora_inicio || '',
+    horaFin: row.hora_fin || '',
+    comentarios: row.comentarios || '',
+    registradoPor: row.registrado_por || undefined,
+    updatedBy: row.updated_by || undefined,
+    createdAt: row.created_at || undefined,
+    updatedAt: row.updated_at || undefined,
+  };
+}
+
+export async function getAtencionesFromSupabase(filters?: {
+  proyectoId?: string;
+  sedeId?: string;
+}): Promise<AtencionItem[]> {
+  const rows: AtencionRow[] = [];
+  const params: string[] = [];
+  if (filters?.proyectoId && filters.proyectoId !== 'all') {
+    params.push(`proyecto_id=eq.${encodeURIComponent(filters.proyectoId)}`);
+  }
+  if (filters?.sedeId) {
+    params.push(`sede_id=eq.${encodeURIComponent(filters.sedeId)}`);
+  }
+  const filtro = params.length > 0 ? `&${params.join('&')}` : '';
+
+  for (let offset = 0; ; offset += FILAS_POR_BLOQUE) {
+    const url = `${supabaseConfig().url}/rest/v1/atenciones?select=*${filtro}&order=fecha_programacion.desc,created_at.desc&limit=${FILAS_POR_BLOQUE}&offset=${offset}`;
+    const res = await fetch(url, {
+      headers: supabaseHeaders({ Accept: 'application/json' }),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) throw await supabaseError(res, 'consulta de atenciones');
+
+    const bloque: AtencionRow[] = (await res.json()) || [];
+    rows.push(...bloque);
+    if (bloque.length < FILAS_POR_BLOQUE) break;
+  }
+
+  return rows.map(normalizeAtencionRow);
+}
+
+export interface AtencionInput {
+  proyectoId: string;
+  sedeId: string;
+  circuito?: string;
+  sedeNombre?: string;
+  area: string;
+  motivoAtencion: string;
+  fechaProgramacion: string;
+  estado?: EstadoAtencion;
+  horaInicio?: string;
+  horaFin?: string;
+  comentarios?: string;
+}
+
+export async function createAtencionInSupabase(
+  fields: AtencionInput,
+  registradoPor: string
+): Promise<AtencionItem> {
+  const url = `${supabaseConfig().url}/rest/v1/atenciones`;
+  const now = new Date().toISOString();
+
+  const body = {
+    proyecto_id: fields.proyectoId,
+    sede_id: fields.sedeId,
+    circuito: fields.circuito?.trim() || null,
+    sede_nombre: fields.sedeNombre?.trim() || null,
+    area: fields.area.trim(),
+    motivo_atencion: fields.motivoAtencion.trim(),
+    fecha_programacion: fields.fechaProgramacion,
+    estado: fields.estado || 'Programada',
+    hora_inicio: fields.horaInicio?.trim() || null,
+    hora_fin: fields.horaFin?.trim() || null,
+    comentarios: fields.comentarios?.trim() || null,
+    registrado_por: registradoPor,
+    updated_by: registradoPor,
+    updated_at: now,
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: supabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) throw await supabaseError(res, 'creación de atención');
+
+  const created = await res.json();
+  return normalizeAtencionRow(created?.[0]);
+}
+
+export async function updateAtencionInSupabase(
+  id: string,
+  fields: Partial<AtencionInput>,
+  actualizadoPor: string
+): Promise<AtencionItem> {
+  const url = `${supabaseConfig().url}/rest/v1/atenciones?id=eq.${encodeURIComponent(id)}`;
+
+  const body: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+    updated_by: actualizadoPor,
+  };
+
+  if (fields.area !== undefined) body.area = fields.area.trim();
+  if (fields.motivoAtencion !== undefined) body.motivo_atencion = fields.motivoAtencion.trim();
+  if (fields.fechaProgramacion !== undefined) body.fecha_programacion = fields.fechaProgramacion;
+  if (fields.estado !== undefined) body.estado = fields.estado;
+  if (fields.horaInicio !== undefined) body.hora_inicio = fields.horaInicio.trim() || null;
+  if (fields.horaFin !== undefined) body.hora_fin = fields.horaFin.trim() || null;
+  if (fields.comentarios !== undefined) body.comentarios = fields.comentarios.trim() || null;
+
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers: supabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) throw await supabaseError(res, 'actualización de atención');
+
+  const updated = await res.json();
+  if (!Array.isArray(updated) || updated.length === 0) {
+    throw new Error(`Supabase no encontró la atención con id ${id} para actualizar`);
+  }
+  return normalizeAtencionRow(updated[0]);
+}
+
+export async function deleteAtencionInSupabase(id: string): Promise<void> {
+  const url = `${supabaseConfig().url}/rest/v1/atenciones?id=eq.${encodeURIComponent(id)}`;
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: supabaseHeaders(),
+  });
+  if (!res.ok) throw await supabaseError(res, 'eliminación de atención');
+}
+

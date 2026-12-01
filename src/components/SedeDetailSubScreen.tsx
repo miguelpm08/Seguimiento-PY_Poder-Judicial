@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useEffectEvent } from 'react';
 import { SedeItem, EstadoSede } from '../types/sede';
 import { ProyectoItem } from '../types/proyecto';
+import { AtencionItem, ESTADOS_ATENCION, EstadoAtencion } from '../types/atencion';
 import {
   ArrowLeft,
   Building2,
@@ -15,6 +16,8 @@ import {
   Check,
   AlertTriangle,
   Layers,
+  History,
+  Plus,
 } from 'lucide-react';
 
 function CopyButton({
@@ -55,6 +58,20 @@ function CopyButton({
 interface SedeDetailSubScreenProps {
   sede: SedeItem | null;
   proyectos: ProyectoItem[];
+  atenciones: AtencionItem[];
+  onAddAtencion?: (fields: {
+    proyectoId: string;
+    sedeId: string;
+    circuito?: string;
+    sedeNombre?: string;
+    area: string;
+    motivoAtencion: string;
+    fechaProgramacion: string;
+    estado: EstadoAtencion;
+    horaInicio?: string;
+    horaFin?: string;
+    comentarios?: string;
+  }) => Promise<void>;
   isOpen: boolean;
   onClose: () => void;
   onSave: (updatedSede: SedeItem) => Promise<void>;
@@ -65,6 +82,8 @@ interface SedeDetailSubScreenProps {
 export default function SedeDetailSubScreen({
   sede,
   proyectos,
+  atenciones,
+  onAddAtencion,
   isOpen,
   onClose,
   onSave,
@@ -78,6 +97,17 @@ export default function SedeDetailSubScreen({
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+
+  // Registro rápido de atención desde la ficha
+  const [showNewAtencion, setShowNewAtencion] = useState(false);
+  const [atArea, setAtArea] = useState('');
+  const [atMotivo, setAtMotivo] = useState('');
+  const [atFecha, setAtFecha] = useState(() => new Date().toISOString().slice(0, 10));
+  const [atEstado, setAtEstado] = useState<EstadoAtencion>('Programada');
+  const [atHoraInicio, setAtHoraInicio] = useState('');
+  const [atHoraFin, setAtHoraFin] = useState('');
+  const [atComentarios, setAtComentarios] = useState('');
+  const [isSavingAtencion, setIsSavingAtencion] = useState(false);
 
   const handleCopy = (text: string, fieldKey: string) => {
     if (!text) return;
@@ -615,6 +645,191 @@ export default function SedeDetailSubScreen({
             </div>
           )}
 
+          {/* SECCIÓN 4: HISTÓRICO DE ATENCIONES DEL CIRCUITO */}
+          <div className="lg:col-span-12 p-5 rounded-md bg-white border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
+                <History className="w-4 h-4 text-red-600" />
+                <span>Histórico de Atenciones ({atenciones.length})</span>
+              </span>
+              {!readOnly && onAddAtencion && (
+                <button
+                  type="button"
+                  onClick={() => setShowNewAtencion((v) => !v)}
+                  className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{showNewAtencion ? 'Cerrar formulario' : 'Registrar atención'}</span>
+                </button>
+              )}
+            </div>
+
+            {showNewAtencion && !readOnly && onAddAtencion && (
+              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">ÁREA *</label>
+                    <input
+                      type="text"
+                      value={atArea}
+                      onChange={(e) => setAtArea(e.target.value)}
+                      placeholder="Operaciones, NOC, Planta Externa..."
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-slate-900 outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">
+                      FECHA DE PROGRAMACIÓN *
+                    </label>
+                    <input
+                      type="date"
+                      value={atFecha}
+                      onChange={(e) => setAtFecha(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-slate-900 outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">ESTADO</label>
+                    <select
+                      value={atEstado}
+                      onChange={(e) => setAtEstado(e.target.value as EstadoAtencion)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-slate-900 font-semibold outline-none focus:border-red-600"
+                    >
+                      {ESTADOS_ATENCION.map((est) => (
+                        <option key={est} value={est}>
+                          {est}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">
+                      MOTIVO DE ATENCIÓN *
+                    </label>
+                    <input
+                      type="text"
+                      value={atMotivo}
+                      onChange={(e) => setAtMotivo(e.target.value)}
+                      placeholder="Motivo de la atención..."
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-slate-900 outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">
+                      HORA INICIO
+                    </label>
+                    <input
+                      type="time"
+                      value={atHoraInicio}
+                      onChange={(e) => setAtHoraInicio(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono text-slate-900 outline-none focus:border-red-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[11px] mb-1">HORA FIN</label>
+                    <input
+                      type="time"
+                      value={atHoraFin}
+                      onChange={(e) => setAtHoraFin(e.target.value)}
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono text-slate-900 outline-none focus:border-red-600"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 text-[11px] mb-1">COMENTARIOS</label>
+                  <textarea
+                    rows={2}
+                    value={atComentarios}
+                    onChange={(e) => setAtComentarios(e.target.value)}
+                    placeholder="Detalle u observaciones..."
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-slate-900 outline-none focus:border-red-600 resize-none"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={isSavingAtencion || !atArea.trim() || !atMotivo.trim() || !atFecha}
+                    onClick={async () => {
+                      if (!formData) return;
+                      setIsSavingAtencion(true);
+                      try {
+                        await onAddAtencion({
+                          proyectoId: formData.proyectoId,
+                          sedeId: formData.id,
+                          circuito: formData.circuito,
+                          sedeNombre: formData.title,
+                          area: atArea.trim(),
+                          motivoAtencion: atMotivo.trim(),
+                          fechaProgramacion: atFecha,
+                          estado: atEstado,
+                          horaInicio: atHoraInicio || undefined,
+                          horaFin: atHoraFin || undefined,
+                          comentarios: atComentarios.trim(),
+                        });
+                        setAtArea('');
+                        setAtMotivo('');
+                        setAtHoraInicio('');
+                        setAtHoraFin('');
+                        setAtComentarios('');
+                        setShowNewAtencion(false);
+                      } finally {
+                        setIsSavingAtencion(false);
+                      }
+                    }}
+                    className="px-4 py-1.5 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {isSavingAtencion ? 'Guardando...' : 'Guardar Atención'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {atenciones.length === 0 ? (
+              <p className="text-xs text-slate-400 py-2">
+                No hay atenciones registradas para este circuito todavía.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {atenciones.map((at) => (
+                  <div
+                    key={at.id}
+                    className="p-3 rounded-md bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-slate-900">{at.fechaProgramacion}</span>
+                        {(at.horaInicio || at.horaFin) && (
+                          <span className="font-mono text-[11px] text-slate-500">
+                            ({at.horaInicio || '--:--'} – {at.horaFin || '--:--'})
+                          </span>
+                        )}
+                        <span className="px-1.5 py-0.5 rounded-sm bg-white border border-slate-200 text-[10px] font-semibold text-slate-700">
+                          {at.area}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-sm bg-slate-900 text-white text-[10px] font-semibold">
+                          {at.estado}
+                        </span>
+                      </div>
+                      <p className="font-semibold text-slate-800">{at.motivoAtencion}</p>
+                      {at.comentarios && (
+                        <p className="text-[11px] text-slate-600">{at.comentarios}</p>
+                      )}
+                    </div>
+                    {at.registradoPor && (
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        Por: {at.registradoPor}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
             </div>
           </div>
 

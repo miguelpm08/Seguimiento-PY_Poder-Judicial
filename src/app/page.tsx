@@ -3,11 +3,13 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { SedeItem } from '@/types/sede';
 import { ProyectoItem } from '@/types/proyecto';
+import { AtencionItem, EstadoAtencion } from '@/types/atencion';
 import { UsuarioSesion, puedeCrear, puedeEditar } from '@/types/auth';
 import LoginScreen from '@/components/LoginScreen';
 import Sidebar, { ActiveTab } from '@/components/Sidebar';
 import SedesTable from '@/components/SedesTable';
 import DashboardPage from '@/components/DashboardPage';
+import AtencionesPage from '@/components/AtencionesPage';
 import ConfiguracionPage from '@/components/ConfiguracionPage';
 import SedeDetailSubScreen from '@/components/SedeDetailSubScreen';
 import NewSedeModal from '@/components/NewSedeModal';
@@ -20,6 +22,9 @@ export default function Home() {
   const [proyectos, setProyectos] = useState<ProyectoItem[]>([]);
   const [selectedProyectoId, setSelectedProyectoId] = useState<string>('');
   const [sedes, setSedes] = useState<SedeItem[]>([]);
+  const [atenciones, setAtenciones] = useState<AtencionItem[]>([]);
+  const [atencionesLoading, setAtencionesLoading] = useState<boolean>(false);
+  const [atencionesError, setAtencionesError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -56,9 +61,46 @@ export default function Home() {
     setProyectos([]);
     setSelectedProyectoId('');
     setSedes([]);
+    setAtenciones([]);
+    setAtencionesError(null);
     setHasLoaded(false);
     setLoadError(null);
   }, []);
+
+  // Cargar histórico de atenciones filtrado por proyectoId (independiente de sedes)
+  const loadAtenciones = useCallback(
+    async (proyectoId: string) => {
+      if (!proyectoId) {
+        setAtenciones([]);
+        return;
+      }
+      setAtencionesLoading(true);
+      try {
+        const res = await fetch(`/api/atenciones?proyectoId=${encodeURIComponent(proyectoId)}`, {
+          cache: 'no-store',
+        });
+        if (res.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success || !Array.isArray(data.atenciones)) {
+          throw new Error(data?.error || 'No se pudo cargar el histórico de atenciones.');
+        }
+        setAtenciones(data.atenciones);
+        setAtencionesError(null);
+      } catch (err) {
+        console.error(err);
+        setAtenciones([]);
+        setAtencionesError(
+          (err instanceof Error && err.message) || 'No se pudo cargar el histórico de atenciones.'
+        );
+      } finally {
+        setAtencionesLoading(false);
+      }
+    },
+    [handleSessionExpired]
+  );
 
   // Cargar circuitos filtrados por proyectoId ('all' o UUID)
   const loadSedes = useCallback(
@@ -141,7 +183,7 @@ export default function Home() {
           localStorage.setItem(STORAGE_PROYECTO_KEY, nextId);
         }
 
-        await loadSedes(nextId, true);
+        await Promise.all([loadSedes(nextId, true), loadAtenciones(nextId)]);
       } catch (err) {
         console.error(err);
         setLoadError(
@@ -152,7 +194,7 @@ export default function Home() {
         setIsRefreshing(false);
       }
     },
-    [handleSessionExpired, loadSedes]
+    [handleSessionExpired, loadSedes, loadAtenciones]
   );
 
   // Recuperar sesión al iniciar
@@ -198,8 +240,9 @@ export default function Home() {
       setIsSubScreenOpen(false);
       setSelectedSedeForSubScreen(null);
       loadSedes(proyectoId, false);
+      loadAtenciones(proyectoId);
     },
-    [loadSedes]
+    [loadSedes, loadAtenciones]
   );
 
   const handleLoginSuccess = (usuario: UsuarioSesion) => {
@@ -344,6 +387,80 @@ export default function Home() {
     showNotification(`Proyecto "${updated.nombre}" actualizado.`, 'success');
   };
 
+  // Registrar atención en el histórico
+  const handleCreateAtencion = async (fields: {
+    proyectoId: string;
+    sedeId: string;
+    circuito?: string;
+    sedeNombre?: string;
+    area: string;
+    motivoAtencion: string;
+    fechaProgramacion: string;
+    estado: EstadoAtencion;
+    horaInicio?: string;
+    horaFin?: string;
+    comentarios?: string;
+  }) => {
+    const res = await fetch('/api/atenciones', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.atencion) {
+      failRequest(res, data, 'No se pudo registrar la atención.');
+    }
+
+    const created = data.atencion as AtencionItem;
+    setAtenciones((prev) => [created, ...prev]);
+    showNotification('Atención registrada en el histórico.', 'success');
+  };
+
+  // Actualizar atención
+  const handleUpdateAtencion = async (
+    id: string,
+    fields: {
+      area: string;
+      motivoAtencion: string;
+      fechaProgramacion: string;
+      estado: EstadoAtencion;
+      horaInicio?: string;
+      horaFin?: string;
+      comentarios?: string;
+    }
+  ) => {
+    const res = await fetch('/api/atenciones', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.atencion) {
+      failRequest(res, data, 'No se pudo actualizar la atención.');
+    }
+
+    const updated = data.atencion as AtencionItem;
+    setAtenciones((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+    showNotification('Atención actualizada correctamente.', 'success');
+  };
+
+  // Eliminar atención (solo admin)
+  const handleDeleteAtencion = async (id: string) => {
+    const res = await fetch(`/api/atenciones?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success) {
+      failRequest(res, data, 'No se pudo eliminar la atención.');
+    }
+
+    setAtenciones((prev) => prev.filter((a) => a.id !== id));
+    showNotification('Registro de atención eliminado.', 'info');
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-red-600">
@@ -359,6 +476,8 @@ export default function Home() {
   const tituloCabecera =
     activeTab === 'configuracion'
       ? 'CONFIGURACIÓN DE PROYECTOS'
+      : activeTab === 'atenciones'
+      ? `HISTÓRICO DE ATENCIONES — ${activeProyecto ? activeProyecto.nombre.toUpperCase() : 'TODOS LOS PROYECTOS'}`
       : activeProyecto
       ? activeProyecto.nombre.toUpperCase()
       : 'TODOS LOS PROYECTOS';
@@ -395,6 +514,8 @@ export default function Home() {
             <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200">
               {activeTab === 'dashboard'
                 ? 'Dashboards & KPIs'
+                : activeTab === 'atenciones'
+                ? `Atenciones (${atenciones.length})`
                 : activeTab === 'configuracion'
                 ? `${proyectos.filter((p) => p.activo).length} Proyectos Activos`
                 : `Circuitos (${sedes.length})`}
@@ -458,6 +579,21 @@ export default function Home() {
               onCreateProyecto={handleCreateProyecto}
               onUpdateProyecto={handleUpdateProyecto}
             />
+          ) : activeTab === 'atenciones' ? (
+            <AtencionesPage
+              atenciones={atenciones}
+              isLoading={atencionesLoading}
+              error={atencionesError}
+              sedes={sedes}
+              proyectos={proyectos}
+              activeProyecto={activeProyecto}
+              canEdit={puedeEditar(user.rol)}
+              canDelete={puedeCrear(user.rol)}
+              onRetry={() => loadAtenciones(selectedProyectoId)}
+              onCreate={handleCreateAtencion}
+              onUpdate={handleUpdateAtencion}
+              onDelete={handleDeleteAtencion}
+            />
           ) : activeTab === 'sedes' ? (
             <SedesTable
               key={selectedProyectoId || 'none'}
@@ -492,6 +628,12 @@ export default function Home() {
         key={selectedSedeForSubScreen?.id ?? 'sin-sede'}
         sede={selectedSedeForSubScreen}
         proyectos={proyectos}
+        atenciones={
+          selectedSedeForSubScreen
+            ? atenciones.filter((a) => a.sedeId === selectedSedeForSubScreen.id)
+            : []
+        }
+        onAddAtencion={puedeEditar(user.rol) ? handleCreateAtencion : undefined}
         isOpen={isSubScreenOpen}
         onClose={() => {
           setIsSubScreenOpen(false);

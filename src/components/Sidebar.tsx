@@ -9,11 +9,12 @@ import {
   LogOut,
   Settings,
   FolderKanban,
+  History,
 } from 'lucide-react';
 import { Rol, puedeCrear } from '@/types/auth';
 import { ProyectoItem } from '@/types/proyecto';
 
-export type ActiveTab = 'sedes' | 'dashboard' | 'configuracion';
+export type ActiveTab = 'sedes' | 'dashboard' | 'atenciones' | 'configuracion';
 
 const ETIQUETA_ROL: Record<Rol, string> = {
   admin: 'Administrador',
@@ -127,6 +128,11 @@ export default function Sidebar({
           <button onClick={() => onSelectTab('sedes')} className={navItemClass('sedes')}>
             <Building2 className={`w-4 h-4 ${activeTab === 'sedes' ? 'text-white' : 'text-slate-500'}`} />
             <span>Lista de Circuitos</span>
+          </button>
+
+          <button onClick={() => onSelectTab('atenciones')} className={navItemClass('atenciones')}>
+            <History className={`w-4 h-4 ${activeTab === 'atenciones' ? 'text-white' : 'text-slate-500'}`} />
+            <span>Histórico de Atenciones</span>
           </button>
 
           {puedeCrear(rol) && (
