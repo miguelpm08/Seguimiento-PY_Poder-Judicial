@@ -589,12 +589,12 @@ export default function SedeDetailSubScreen({
             </div>
           </div>
 
-          {/* SECCIÓN 3: CAMPOS PROPIOS DEL PROYECTO */}
+          {/* SECCIÓN 3: INFORMACIÓN ADICIONAL DEL PROYECTO */}
           {camposPropios.length > 0 && (
             <div className="lg:col-span-12 p-5 rounded-md bg-white border border-slate-200 space-y-4">
               <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
                 <Layers className="w-4 h-4 text-red-600" />
-                <span>Datos Propios de {proyectoActual?.nombre}</span>
+                <span>Información adicional</span>
               </span>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

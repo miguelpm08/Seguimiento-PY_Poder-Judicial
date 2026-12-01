@@ -266,15 +266,10 @@ function sanitizeDatosProyecto(raw: unknown): Record<string, string> {
 export function normalizeSupabaseRow(row: SedeRow): SedeItem {
   const datosProyecto = sanitizeDatosProyecto(row.datos_proyecto);
 
-  // Respaldo transparente si existen valores heredados de PJ aún no copiados
+  // Respaldo transparente si existen valores heredados de tipo_sede o sector aún no copiados
   const legacyFallbacks: [string, string | null | undefined][] = [
-    ['codigo_sede', row.codigo_sede],
-    ['corte', row.corte],
     ['tipo_sede', row.tipo_sede],
     ['sector', row.sector],
-    ['fecha_programada', row.fecha_programada],
-    ['tipo_visita', row.tipo_visita],
-    ['observaciones', row.observaciones],
   ];
   for (const [key, val] of legacyFallbacks) {
     if (!datosProyecto[key] && val && String(val).trim()) {

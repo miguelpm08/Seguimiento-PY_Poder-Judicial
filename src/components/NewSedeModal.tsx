@@ -336,11 +336,11 @@ export default function NewSedeModal({
             </div>
           </div>
 
-          {/* Campos propios del proyecto seleccionado */}
+          {/* Información adicional del proyecto seleccionado */}
           {camposPropios.length > 0 && (
             <div className="pt-3 border-t border-slate-200 space-y-3">
               <p className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                Campos propios de {selectedProyecto?.nombre}
+                Información adicional
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {camposPropios.map((campo) => (
