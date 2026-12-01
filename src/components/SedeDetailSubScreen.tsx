@@ -232,7 +232,7 @@ export default function SedeDetailSubScreen({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-[min(85vw,calc(85vh*16/9))] h-[min(85vh,calc(85vw*9/16))] max-md:w-[95vw] max-md:h-[90vh] bg-white rounded-xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden cursor-default"
+        className="w-[min(92vw,calc(92vh*16/9))] h-[min(92vh,calc(92vw*9/16))] max-md:w-[95vw] max-md:h-[92vh] bg-white rounded-xl shadow-2xl flex flex-col border border-slate-200 overflow-hidden cursor-default"
       >
         {/* Cabecera */}
         <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
