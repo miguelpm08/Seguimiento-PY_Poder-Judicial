@@ -572,6 +572,8 @@ export default function Home() {
             <ConfiguracionPage
               proyectos={proyectos}
               selectedProyectoId={selectedProyectoId}
+              currentUsername={user.usuario}
+              onNotify={showNotification}
               onSelectProyecto={(id) => {
                 handleSelectProyecto(id);
                 setActiveTab('dashboard');
