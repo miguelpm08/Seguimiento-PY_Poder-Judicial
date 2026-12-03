@@ -25,9 +25,19 @@ import {
   X,
   RefreshCw,
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 type ViewMode = 'tablero' | 'lista' | 'cronograma';
+type GanttRange = 'semana' | 'quincena' | 'mes' | 'trimestre';
+
+const GANTT_RANGE_DAYS: Record<GanttRange, { label: string; days: number }> = {
+  semana: { label: 'Semana', days: 7 },
+  quincena: { label: '15 días', days: 15 },
+  mes: { label: 'Mes', days: 30 },
+  trimestre: { label: 'Trimestre', days: 90 },
+};
 
 interface TableroPageProps {
   tareas: TareaItem[];
@@ -161,7 +171,8 @@ export default function TableroPage({
   const [onlyMine, setOnlyMine] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<EstadoTarea | null>(null);
-  const [ganttZoom, setGanttZoom] = useState<'compact' | 'detail'>('compact');
+  const [ganttRange, setGanttRange] = useState<GanttRange>('quincena');
+  const [ganttOffsetDays, setGanttOffsetDays] = useState<number>(0);
 
   // Modal de tarea
   const [modalOpen, setModalOpen] = useState(false);
@@ -352,7 +363,7 @@ export default function TableroPage({
     await onUpdate(item.id, patch);
   };
 
-  // Cálculo del rango de fechas para la vista Cronograma (Gantt)
+  // Cálculo de la ventana de fechas para la vista Cronograma (100% ancho)
   const ganttData = useMemo(() => {
     const conFechas = filtered
       .filter((t) => t.fechaInicio || t.fechaFin)
@@ -364,28 +375,64 @@ export default function TableroPage({
     const sinFechas = filtered.filter((t) => !t.fechaInicio && !t.fechaFin);
 
     const today = parseISODate(todayISO);
-    let minDate = addDays(today, -3);
-    let maxDate = addDays(today, 21);
+    const totalDays = GANTT_RANGE_DAYS[ganttRange].days;
+    const leadDays = ganttRange === 'semana' ? 1 : ganttRange === 'quincena' ? 2 : ganttRange === 'mes' ? 3 : 5;
+    const minDate = addDays(today, ganttOffsetDays - leadDays);
+    const maxDate = addDays(minDate, totalDays - 1);
 
-    for (const t of conFechas) {
-      const start = parseISODate(t.fechaInicio || t.fechaFin!);
-      const end = parseISODate(t.fechaFin || t.fechaInicio!);
-      if (start < minDate) minDate = addDays(start, -2);
-      if (end > maxDate) maxDate = addDays(end, 4);
-    }
-
-    const totalDays = Math.max(14, diffDays(minDate, maxDate) + 1);
     const days: Date[] = [];
     for (let i = 0; i < totalDays; i++) {
       days.push(addDays(minDate, i));
     }
 
+    // En Trimestre agrupamos las etiquetas por semanas (~13 columnas) para legibilidad perfecta a ancho completo
+    const headerColumns: { label: string; sublabel?: string; spanDays: number; isToday?: boolean; isWeekend?: boolean; title: string }[] = [];
+    if (ganttRange === 'trimestre') {
+      for (let i = 0; i < totalDays; i += 7) {
+        const chunkEndIdx = Math.min(i + 6, totalDays - 1);
+        const startD = days[i];
+        const endD = days[chunkEndIdx];
+        const containsToday = today >= startD && today <= endD;
+        headerColumns.push({
+          label: formatShortDate(startD),
+          sublabel: formatShortDate(endD),
+          spanDays: chunkEndIdx - i + 1,
+          isToday: containsToday,
+          title: `${formatShortDate(startD)} – ${formatShortDate(endD)}`,
+        });
+      }
+    } else {
+      for (let i = 0; i < totalDays; i++) {
+        const d = days[i];
+        const isToday = diffDays(today, d) === 0;
+        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+        const showLabel =
+          ganttRange === 'semana' ||
+          ganttRange === 'quincena' ||
+          i % 2 === 0 ||
+          isToday;
+        headerColumns.push({
+          label: showLabel
+            ? ganttRange === 'semana'
+              ? d.toLocaleDateString('es-PE', { weekday: 'short', day: '2-digit', month: 'short' })
+              : formatShortDate(d)
+            : '',
+          spanDays: 1,
+          isToday,
+          isWeekend,
+          title: d.toLocaleDateString('es-PE', {
+            weekday: 'long',
+            day: '2-digit',
+            month: 'long',
+          }),
+        });
+      }
+    }
+
     const todayOffset = diffDays(minDate, today);
 
-    return { conFechas, sinFechas, minDate, totalDays, days, todayOffset };
-  }, [filtered, todayISO]);
-
-  const dayWidth = ganttZoom === 'detail' ? 40 : 24;
+    return { conFechas, sinFechas, minDate, maxDate, totalDays, headerColumns, todayOffset };
+  }, [filtered, todayISO, ganttRange, ganttOffsetDays]);
 
   const isOverdue = (t: TareaItem) =>
     Boolean(t.fechaFin && t.estado !== 'Completado' && t.fechaFin < todayISO);
@@ -815,35 +862,67 @@ export default function TableroPage({
           </div>
         </div>
       ) : (
-        /* ==================== VISTA 3: CRONOGRAMA (GANTT) ==================== */
+        /* ==================== VISTA 3: CRONOGRAMA (GANTT 100% ANCHO) ==================== */
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
-            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-700 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-red-600" />
-                <span>
-                  Cronograma de Actividades ({ganttData.conFechas.length} con fechas)
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-3">
+                <span className="font-bold text-slate-700 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-red-600" />
+                  <span>
+                    Cronograma ({formatShortDate(ganttData.minDate)} –{' '}
+                    {formatShortDate(ganttData.maxDate)})
+                  </span>
                 </span>
-              </span>
+                <div className="inline-flex items-center rounded-sm border border-slate-300 bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGanttOffsetDays((d) => d - GANTT_RANGE_DAYS[ganttRange].days)
+                    }
+                    className="p-1 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                    title="Periodo anterior"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGanttOffsetDays(0)}
+                    className="px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 border-x border-slate-200 cursor-pointer"
+                  >
+                    Hoy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGanttOffsetDays((d) => d + GANTT_RANGE_DAYS[ganttRange].days)
+                    }
+                    className="p-1 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                    title="Siguiente periodo"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
               <div className="inline-flex rounded-sm border border-slate-300 bg-white p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setGanttZoom('compact')}
-                  className={`px-2.5 py-0.5 rounded-sm font-semibold cursor-pointer ${
-                    ganttZoom === 'compact' ? 'bg-slate-900 text-white' : 'text-slate-600'
-                  }`}
-                >
-                  Compacto
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGanttZoom('detail')}
-                  className={`px-2.5 py-0.5 rounded-sm font-semibold cursor-pointer ${
-                    ganttZoom === 'detail' ? 'bg-slate-900 text-white' : 'text-slate-600'
-                  }`}
-                >
-                  Detallado
-                </button>
+                {(Object.keys(GANTT_RANGE_DAYS) as GanttRange[]).map((rangeKey) => (
+                  <button
+                    key={rangeKey}
+                    type="button"
+                    onClick={() => {
+                      setGanttRange(rangeKey);
+                      setGanttOffsetDays(0);
+                    }}
+                    className={`px-2.5 py-0.5 rounded-sm font-semibold cursor-pointer transition-colors ${
+                      ganttRange === rangeKey
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {GANTT_RANGE_DAYS[rangeKey].label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -852,54 +931,51 @@ export default function TableroPage({
                 Ninguna tarea tiene fecha de inicio o fin asignada todavía. Agrega fechas a tus tareas para visualizarlas en el cronograma.
               </div>
             ) : (
-              <div className="overflow-x-auto w-full">
-                <div
-                  className="min-w-max"
-                  style={{ width: `${280 + ganttData.totalDays * dayWidth}px` }}
-                >
-                  {/* Cabecera de días */}
+              <div className="w-full overflow-x-auto">
+                <div className="w-full min-w-[780px]">
+                  {/* Cabecera de fechas a 100% del ancho */}
                   <div className="flex border-b border-slate-200 bg-slate-100 text-[10px] font-semibold text-slate-600">
-                    <div className="w-[280px] shrink-0 px-3 py-2 border-r border-slate-200 sticky left-0 bg-slate-100 z-10 uppercase tracking-wider">
+                    <div className="w-[260px] shrink-0 px-3 py-2 border-r border-slate-200 uppercase tracking-wider">
                       Tarea / Responsable
                     </div>
-                    <div className="flex">
-                      {ganttData.days.map((d, idx) => {
-                        const isToday = idx === ganttData.todayOffset;
-                        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-                        const showLabel = ganttZoom === 'detail' || idx % 2 === 0 || isToday;
-                        return (
-                          <div
-                            key={idx}
-                            style={{ width: `${dayWidth}px` }}
-                            className={`shrink-0 py-2 text-center border-r border-slate-200/70 ${
-                              isToday
-                                ? 'bg-red-600 text-white font-bold'
-                                : isWeekend
-                                ? 'bg-slate-200/60 text-slate-500'
-                                : ''
-                            }`}
-                            title={d.toLocaleDateString('es-PE', {
-                              weekday: 'short',
-                              day: '2-digit',
-                              month: 'short',
-                            })}
-                          >
-                            {showLabel ? formatShortDate(d).replace(' ', '\n') : ''}
-                          </div>
-                        );
-                      })}
+                    <div className="flex-1 flex">
+                      {ganttData.headerColumns.map((col, idx) => (
+                        <div
+                          key={idx}
+                          style={{ width: `${(col.spanDays / ganttData.totalDays) * 100}%` }}
+                          className={`py-2 px-0.5 text-center border-r border-slate-200/70 last:border-r-0 truncate ${
+                            col.isToday
+                              ? 'bg-red-600 text-white font-bold'
+                              : col.isWeekend
+                              ? 'bg-slate-200/60 text-slate-500'
+                              : ''
+                          }`}
+                          title={col.title}
+                        >
+                          <span className="block truncate">{col.label}</span>
+                          {col.sublabel && (
+                            <span className="block text-[9px] opacity-75 truncate">
+                              {col.sublabel}
+                            </span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Filas de tareas */}
+                  {/* Filas de tareas a 100% del ancho */}
                   <div className="divide-y divide-slate-100">
                     {ganttData.conFechas.map((t) => {
                       const start = parseISODate(t.fechaInicio || t.fechaFin!);
                       const end = parseISODate(t.fechaFin || t.fechaInicio!);
-                      const startIdx = Math.max(0, diffDays(ganttData.minDate, start));
-                      const durationDays = Math.max(1, diffDays(start, end) + 1);
-                      const leftPx = startIdx * dayWidth;
-                      const widthPx = durationDays * dayWidth;
+                      const rawStartIdx = diffDays(ganttData.minDate, start);
+                      const rawEndIdx = diffDays(ganttData.minDate, end);
+                      const visible = rawEndIdx >= 0 && rawStartIdx < ganttData.totalDays;
+                      const clampedStart = Math.max(0, rawStartIdx);
+                      const clampedEnd = Math.min(ganttData.totalDays - 1, rawEndIdx);
+                      const leftPct = (clampedStart / ganttData.totalDays) * 100;
+                      const widthPct =
+                        ((clampedEnd - clampedStart + 1) / ganttData.totalDays) * 100;
                       const meta = COL_META[t.estado];
                       const vencida = isOverdue(t);
 
@@ -909,48 +985,76 @@ export default function TableroPage({
                           onClick={() => openEditModal(t)}
                           className="flex items-center hover:bg-slate-50 cursor-pointer group"
                         >
-                          <div className="w-[280px] shrink-0 px-3 py-2.5 border-r border-slate-200 sticky left-0 bg-white group-hover:bg-slate-50 z-10">
-                            <p className="text-xs font-semibold text-slate-900 truncate" title={t.titulo}>
+                          <div className="w-[260px] shrink-0 px-3 py-2.5 border-r border-slate-200">
+                            <p
+                              className="text-xs font-semibold text-slate-900 truncate"
+                              title={t.titulo}
+                            >
                               {t.titulo}
                             </p>
                             <div className="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
-                              <span className="truncate">{t.responsableNombre || 'Sin asignar'}</span>
+                              <span className="truncate">
+                                {t.responsableNombre || 'Sin asignar'}
+                              </span>
                               <span className="font-mono font-bold text-slate-600 ml-2">
                                 {t.porcentajeAvance}%
                               </span>
                             </div>
                           </div>
 
-                          <div
-                            className="relative h-11 flex-1"
-                            style={{ width: `${ganttData.totalDays * dayWidth}px` }}
-                          >
-                            {/* Línea vertical de HOY */}
-                            {ganttData.todayOffset >= 0 && ganttData.todayOffset < ganttData.totalDays && (
-                              <div
-                                className="absolute top-0 bottom-0 w-0.5 bg-red-500/70 z-10 pointer-events-none"
-                                style={{
-                                  left: `${ganttData.todayOffset * dayWidth + dayWidth / 2}px`,
-                                }}
-                              />
-                            )}
-
-                            {/* Barra de la tarea con relleno de % de avance */}
-                            <div
-                              style={{ left: `${leftPx + 2}px`, width: `${Math.max(widthPx - 4, 18)}px` }}
-                              className={`absolute top-2 h-7 rounded-sm border overflow-hidden flex items-center ${meta.barBg} ${
-                                vencida ? 'ring-1 ring-red-500' : ''
-                              }`}
-                              title={`${t.titulo} (${t.fechaInicio || t.fechaFin} → ${t.fechaFin || t.fechaInicio}) • ${t.porcentajeAvance}%`}
-                            >
-                              <div
-                                className={`absolute inset-y-0 left-0 ${meta.fillBg} opacity-35`}
-                                style={{ width: `${t.porcentajeAvance}%` }}
-                              />
-                              <span className="relative z-10 px-2 text-[10px] font-bold truncate">
-                                {t.porcentajeAvance}% • {t.titulo}
-                              </span>
+                          <div className="relative h-11 flex-1">
+                            {/* Líneas guía verticales alineadas con la cabecera */}
+                            <div className="absolute inset-0 flex pointer-events-none">
+                              {ganttData.headerColumns.map((col, idx) => (
+                                <div
+                                  key={idx}
+                                  style={{
+                                    width: `${(col.spanDays / ganttData.totalDays) * 100}%`,
+                                  }}
+                                  className={`h-full border-r border-slate-100 last:border-r-0 ${
+                                    col.isWeekend ? 'bg-slate-50/80' : ''
+                                  }`}
+                                />
+                              ))}
                             </div>
+
+                            {/* Línea vertical de HOY */}
+                            {ganttData.todayOffset >= 0 &&
+                              ganttData.todayOffset < ganttData.totalDays && (
+                                <div
+                                  className="absolute top-0 bottom-0 w-0.5 bg-red-500/75 z-10 pointer-events-none"
+                                  style={{
+                                    left: `${((ganttData.todayOffset + 0.5) / ganttData.totalDays) * 100}%`,
+                                  }}
+                                />
+                              )}
+
+                            {/* Barra de la tarea */}
+                            {visible ? (
+                              <div
+                                style={{
+                                  left: `calc(${leftPct}% + 2px)`,
+                                  width: `calc(${widthPct}% - 4px)`,
+                                  minWidth: '22px',
+                                }}
+                                className={`absolute top-2 h-7 rounded-sm border overflow-hidden flex items-center z-10 ${meta.barBg} ${
+                                  vencida ? 'ring-1 ring-red-500' : ''
+                                }`}
+                                title={`${t.titulo} (${t.fechaInicio || t.fechaFin} → ${t.fechaFin || t.fechaInicio}) • ${t.porcentajeAvance}%`}
+                              >
+                                <div
+                                  className={`absolute inset-y-0 left-0 ${meta.fillBg} opacity-35`}
+                                  style={{ width: `${t.porcentajeAvance}%` }}
+                                />
+                                <span className="relative z-10 px-2 text-[10px] font-bold truncate">
+                                  {t.porcentajeAvance}% • {t.titulo}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 italic">
+                                Fuera del periodo ({t.fechaInicio || t.fechaFin})
+                              </span>
+                            )}
                           </div>
                         </div>
                       );
