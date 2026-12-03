@@ -2,29 +2,44 @@
 
 import React, { useState } from 'react';
 import { UsuarioSesion } from '@/types/auth';
-import { ShieldCheck, Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
+import { AlertCircle, Info } from 'lucide-react';
 
 interface LoginScreenProps {
   onLoginSuccess: (usuario: UsuarioSesion) => void;
 }
 
+const REMEMBERED_USER_KEY = 'on_remembered_user';
+
 export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return localStorage.getItem(REMEMBERED_USER_KEY) || '';
+  });
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(localStorage.getItem(REMEMBERED_USER_KEY));
+  });
   const [error, setError] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   // La validación ocurre en el servidor contra Supabase Auth; el navegador no conoce ninguna contraseña
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfoMsg('');
     setIsLoading(true);
+
+    // Si el usuario ingresa su correo interno completo, extraemos el nombre de usuario
+    const normalizedUser = username.trim().toLowerCase().replace(/@sedes-pj\.local$/, '');
 
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario: username.trim().toLowerCase(), password }),
+        body: JSON.stringify({ usuario: normalizedUser, password }),
       });
       const data = await res.json().catch(() => null);
 
@@ -32,6 +47,14 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setError(data?.error || 'No se pudo iniciar sesión. Intente nuevamente.');
         setIsLoading(false);
         return;
+      }
+
+      if (typeof window !== 'undefined') {
+        if (rememberMe) {
+          localStorage.setItem(REMEMBERED_USER_KEY, normalizedUser);
+        } else {
+          localStorage.removeItem(REMEMBERED_USER_KEY);
+        }
       }
 
       setPassword('');
@@ -43,177 +66,208 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   };
 
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#0a0b0e] text-white flex font-sans selection:bg-[#FF3B00] selection:text-white">
-      {/* Fondo corporativo con marca de agua gigante ON Empresas y resplandor sutil */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-32 -left-32 w-[560px] h-[560px] rounded-full bg-[#FF3B00]/12 blur-3xl" />
-        <div className="absolute -bottom-40 left-1/3 w-[520px] h-[520px] rounded-full bg-slate-500/10 blur-3xl" />
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 64 64"
-          fill="none"
-          aria-hidden="true"
-          className="absolute -left-16 top-1/2 -translate-y-1/2 w-[540px] h-[540px] opacity-[0.045]"
-        >
-          <circle cx="19" cy="32" r="10.5" stroke="#FFFFFF" strokeWidth="5.2" />
-          <path
-            d="M35.5 42.5 V22.5 C35.5 20.6 37.5 19.5 39.1 20.4 L49.5 26.4"
-            stroke="#FF3B00"
-            strokeWidth="5.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M42.5 37.6 L52.9 43.6 C54.5 44.5 56.5 43.4 56.5 41.5 V21.5"
-            stroke="#FF3B00"
-            strokeWidth="5.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </div>
-
-      {/* Contenedor principal: Marca + Frase a la izquierda / Recuadro gris transparente a la derecha */}
-      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 py-10 flex flex-col lg:flex-row items-center justify-between gap-10 lg:gap-16">
-        {/* Lado Izquierdo: Logo ON Empresas + Frase institucional */}
-        <div className="flex-1 flex flex-col items-center lg:items-start text-center lg:text-left max-w-2xl">
-          {/* Logo vectorial ON Empresas en fondo oscuro */}
-          <div className="flex items-center gap-4 mb-6">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 64 64"
-              fill="none"
-              className="w-16 h-16 sm:w-20 sm:h-20 shrink-0"
-              aria-label="ON Empresas"
-            >
-              <circle cx="19" cy="32" r="10.5" stroke="#FFFFFF" strokeWidth="5.2" />
-              <path
-                d="M35.5 42.5 V22.5 C35.5 20.6 37.5 19.5 39.1 20.4 L49.5 26.4"
-                stroke="#FF3B00"
-                strokeWidth="5.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M42.5 37.6 L52.9 43.6 C54.5 44.5 56.5 43.4 56.5 41.5 V21.5"
-                stroke="#FF3B00"
-                strokeWidth="5.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <div className="text-left">
-              <span className="block text-3xl sm:text-4xl font-black tracking-tight text-white leading-none">
-                ON <span className="font-semibold text-slate-200">Empresas</span>
-              </span>
-              <span className="block text-[11px] font-bold uppercase tracking-[0.25em] text-[#FF3B00] mt-1.5">
-                Los Especialistas
-              </span>
-            </div>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.12]">
-            Evolución Digital{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FF3B00] to-amber-400">
-              para empresas
-            </span>
-          </h1>
-
-          <p className="mt-4 text-sm sm:text-base text-slate-300 font-medium max-w-xl leading-relaxed">
-            &ldquo;La tecnología de tu empresa no es un juego.&rdquo;
+    <div className="min-h-screen w-full bg-white flex flex-col lg:flex-row font-sans selection:bg-[#ff3600] selection:text-white">
+      {/* Panel Izquierdo: Bienvenida ON Empresas (#1c2227) */}
+      <section className="bg-[#1c2227] flex-1 flex flex-col justify-between p-8 sm:p-14 lg:min-h-screen">
+        {/* Marca */}
+        <div className="h-[81px] flex items-center">
+          <p className="font-semibold text-[24px] leading-[1.5] tracking-[2.88px] text-[#ff2929] uppercase">
+            ON EMPRESAS
           </p>
-
-          <div className="mt-6 inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-md bg-white/5 border border-white/10 text-xs text-slate-300 font-medium">
-            <span className="w-2 h-2 rounded-full bg-[#FF3B00]" />
-            <span>Seguimiento Dream Team • Plataforma Multi-Proyecto</span>
-          </div>
         </div>
 
-        {/* Lado Derecho: Todo dentro de un recuadro gris transparente */}
-        <div className="w-full max-w-md lg:ml-auto">
-          <div className="bg-neutral-500/20 border border-white/15 rounded-2xl p-7 sm:p-8 shadow-2xl">
-            <div className="mb-6">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#FF3B00]">
-                Acceso Institucional
-              </span>
-              <h2 className="text-xl font-extrabold text-white mt-1">Iniciar Sesión</h2>
-              <p className="text-xs text-slate-300 mt-1">
-                Ingresa con tu usuario y contraseña de Seguimiento Dream Team
+        {/* Mensaje de bienvenida */}
+        <div className="flex flex-col gap-[28px] items-start my-10 lg:my-0 max-w-[775px]">
+          <div className="bg-[#3a3f47] px-[12px] py-[7px] rounded-full">
+            <p className="font-semibold text-[11px] leading-[1.5] tracking-[0.88px] text-white uppercase whitespace-nowrap">
+              QUÉ BUENO TENERTE AQUÍ
+            </p>
+          </div>
+
+          <h1 className="flex flex-col font-medium text-[40px] sm:text-[56px] leading-[1.15] tracking-[-2.24px]">
+            <span className="text-white">Tu espacio.</span>
+            <span className="text-white">Tu ritmo.</span>
+            <span className="text-[#ff3600]">Tu próximo paso.</span>
+          </h1>
+
+          <p className="font-normal text-[17px] sm:text-[18px] leading-[1.5] text-[#d7dadf]">
+            Inicia sesión y continúa justo
+            <br />
+            donde lo dejaste.
+          </p>
+        </div>
+
+        {/* Separador inferior */}
+        <div className="w-full">
+          <div className="bg-[#535961] h-px w-full" />
+        </div>
+      </section>
+
+      {/* Panel Derecho: Acceso a tu cuenta (blanco, 553px en escritorio) */}
+      <section className="bg-white w-full lg:w-[553px] shrink-0 flex flex-col justify-between px-6 py-10 lg:py-[48px] lg:min-h-screen">
+        {/* Enlace superior: Crear cuenta */}
+        <div className="flex items-center justify-end gap-[8px] text-[13px] leading-[1.5] whitespace-nowrap">
+          <span className="text-[#626870]">¿Aún no tienes cuenta?</span>
+          <button
+            type="button"
+            onClick={() => {
+              setError('');
+              setInfoMsg(
+                'Las cuentas se gestionan de forma interna. Solicita tu usuario al administrador de la plataforma.'
+              );
+            }}
+            className="font-semibold text-[#c82b00] hover:underline cursor-pointer"
+          >
+            Crear cuenta
+          </button>
+        </div>
+
+        {/* Área central del formulario */}
+        <div className="flex-1 flex flex-col items-center justify-center py-10">
+          <div className="w-full max-w-[400px] flex flex-col gap-[32px]">
+            {/* Encabezado */}
+            <div className="flex flex-col gap-[10px]">
+              <h2 className="font-semibold text-[32px] leading-[1.2] tracking-[-0.96px] text-[#1c2227]">
+                Bienvenido de nuevo
+              </h2>
+              <p className="font-normal text-[15px] leading-[1.5] text-[#626870]">
+                Ingresa tus datos para acceder a tu cuenta.
               </p>
             </div>
 
             {error && (
-              <div className="mb-5 p-3.5 rounded-lg bg-red-500/15 border border-red-400/40 flex items-start gap-2.5 text-red-200 text-xs">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
+              <div className="p-3.5 rounded-[8px] bg-red-50 border border-red-200 flex items-start gap-2.5 text-red-700 text-[13px]">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
                 <span>{error}</span>
               </div>
             )}
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-200 mb-1.5">
-                  Usuario
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <User className="w-4 h-4" />
-                  </div>
+            {infoMsg && (
+              <div className="p-3.5 rounded-[8px] bg-slate-50 border border-[#d6dbe5] flex items-start gap-2.5 text-[#535961] text-[13px]">
+                <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#c82b00]" />
+                <span>{infoMsg}</span>
+              </div>
+            )}
+
+            {/* Formulario */}
+            <form onSubmit={handleLogin} className="flex flex-col gap-[32px]">
+              <div className="flex flex-col gap-[22px]">
+                {/* Campo Usuario */}
+                <div className="flex flex-col gap-[8px]">
+                  <label
+                    htmlFor="login-usuario"
+                    className="font-medium text-[14px] leading-[1.5] text-[#1c2227]"
+                  >
+                    Usuario
+                  </label>
                   <input
+                    id="login-usuario"
                     type="text"
                     required
+                    autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="Ej. mpando"
-                    className="w-full pl-10 pr-4 py-2.5 bg-neutral-900/75 border border-white/15 rounded-lg text-sm text-white placeholder-slate-400 focus:bg-neutral-900 focus:outline-none focus:border-[#FF3B00] transition-colors"
+                    className="w-full h-[54px] px-[16px] bg-white border border-[#d6dbe5] rounded-[8px] text-[15px] text-[#1c2227] placeholder-[#626870] focus:outline-none focus:border-[#1c2227] transition-colors"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-200 mb-1.5">
-                  Contraseña
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Lock className="w-4 h-4" />
+                {/* Campo Contraseña */}
+                <div className="flex flex-col gap-[8px]">
+                  <label
+                    htmlFor="login-password"
+                    className="font-medium text-[14px] leading-[1.5] text-[#1c2227]"
+                  >
+                    Contraseña
+                  </label>
+                  <div className="flex items-center gap-[12px] h-[54px] px-[16px] bg-white border border-[#d6dbe5] rounded-[8px] focus-within:border-[#1c2227] transition-colors">
+                    <input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Ingresa tu contraseña"
+                      className="flex-1 min-w-0 bg-transparent text-[15px] text-[#1c2227] placeholder-[#626870] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="font-medium text-[12px] text-[#c82b00] hover:underline whitespace-nowrap cursor-pointer"
+                    >
+                      {showPassword ? 'Ocultar' : 'Mostrar'}
+                    </button>
                   </div>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-10 pr-4 py-2.5 bg-neutral-900/75 border border-white/15 rounded-lg text-sm text-white placeholder-slate-400 focus:bg-neutral-900 focus:outline-none focus:border-[#FF3B00] transition-colors"
-                  />
+                </div>
+
+                {/* Opciones de acceso */}
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-[8px] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="size-[16px] rounded-[4px] border border-[#a5adbc] accent-[#ff3600] cursor-pointer"
+                    />
+                    <span className="text-[13px] leading-[1.5] text-[#535961]">Recordarme</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setInfoMsg(
+                        'Para restablecer tu contraseña, solicítalo al administrador desde Configuración → Usuarios.'
+                      );
+                    }}
+                    className="font-medium text-[13px] leading-[1.5] text-[#c82b00] hover:underline cursor-pointer"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full mt-2 py-3 px-4 bg-[#FF3B00] hover:bg-red-600 text-white font-bold rounded-lg text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {isLoading ? (
-                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                ) : (
-                  <>
-                    <span>Ingresar a la Plataforma</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
+              {/* Acciones */}
+              <div className="flex flex-col gap-[24px]">
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full h-[54px] bg-[#ff3600] hover:bg-[#e63100] disabled:opacity-50 rounded-[8px] flex items-center justify-center font-semibold text-[15px] leading-[1.5] text-[#111] transition-colors cursor-pointer"
+                >
+                  {isLoading ? (
+                    <span className="inline-block w-5 h-5 border-2 border-[#111] border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <span>Iniciar sesión</span>
+                  )}
+                </button>
 
-            <div className="mt-6 pt-5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300 font-medium">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Acceso Seguro</span>
-              </span>
-              <span className="text-slate-400">© {new Date().getFullYear()} ON Empresas</span>
-            </div>
+                <div className="flex items-center justify-center gap-[5px] text-[13px] leading-[1.5]">
+                  <span className="text-[#626870]">¿Necesitas ayuda?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setInfoMsg(
+                        'Contacta al equipo de Gestión de Proyectos ON Empresas para soporte de acceso.'
+                      );
+                    }}
+                    className="font-medium text-[#c82b00] hover:underline cursor-pointer"
+                  >
+                    Contáctanos
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
-      </div>
+
+        {/* Enlaces legales */}
+        <div className="flex items-center justify-center gap-[24px] text-[12px] leading-[1.5] text-[#626870]">
+          <span>Privacidad</span>
+          <span>Términos de uso</span>
+        </div>
+      </section>
     </div>
   );
 }
