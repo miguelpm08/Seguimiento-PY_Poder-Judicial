@@ -157,7 +157,7 @@ export default function DashboardPage({
             Centro de Control & Analítica Operativa
           </span>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
-            Dashboard Ejecutivo — {tituloProyecto}
+            Resumen general — {tituloProyecto}
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             Flujo operativo: Pendiente ➔ Programado ➔ Validado ➔ Migrado / Observado

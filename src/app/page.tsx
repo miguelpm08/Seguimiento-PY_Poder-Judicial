@@ -639,6 +639,7 @@ export default function Home() {
         selectedProyectoId={selectedProyectoId}
         onSelectProyecto={handleSelectProyecto}
         username={user.nombre}
+        userHandle={user.usuario}
         rol={user.rol}
         onLogout={handleLogout}
         onRefreshData={() => loadProyectosAndSedes(user, selectedProyectoId)}
@@ -661,7 +662,7 @@ export default function Home() {
           <div className="flex items-center gap-3 shrink-0">
             <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200">
               {activeTab === 'dashboard'
-                ? 'Dashboards & KPIs'
+                ? 'Resumen general'
                 : activeTab === 'atenciones'
                 ? `Atenciones (${atenciones.length})`
                 : activeTab === 'tablero'
