@@ -696,7 +696,7 @@ export default function Home() {
         )}
 
         {/* Contenido principal */}
-        <main className="flex-1 w-full px-6 sm:px-8 py-6">
+        <main className="flex-1 w-full px-6 sm:px-8 pt-3.5 pb-6">
           {loadError ? (
             <div className="max-w-lg mx-auto mt-16 bg-white border border-slate-200 rounded-md p-6 text-center">
               <CloudOff className="w-8 h-8 text-slate-400 mx-auto" />

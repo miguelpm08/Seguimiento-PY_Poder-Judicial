@@ -391,28 +391,25 @@ export default function TableroPage({
     Boolean(t.fechaFin && t.estado !== 'Completado' && t.fechaFin < todayISO);
 
   return (
-    <div className="w-full space-y-4">
-      {/* Cabecera */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
-            Gestión Ágil de Pendientes
-          </span>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
+    <div className="w-full space-y-3">
+      {/* Cabecera compacta */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2.5 flex-wrap">
+          <h1 className="text-lg font-bold text-slate-900 tracking-tight">
             Backlog & Cronograma — {activeProyecto ? activeProyecto.nombre : 'Todos los Proyectos'}
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Visualiza tus pendientes como tablero Kanban, lista de backlog o cronograma Gantt con porcentaje de avance.
-          </p>
+          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+            Gestión Ágil de Pendientes
+          </span>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Selector de Vista */}
           <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setViewMode('tablero')}
-              className={`px-3 py-1.5 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3 py-1 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 viewMode === 'tablero'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900'
@@ -424,7 +421,7 @@ export default function TableroPage({
             <button
               type="button"
               onClick={() => setViewMode('lista')}
-              className={`px-3 py-1.5 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3 py-1 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 viewMode === 'lista'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900'
@@ -436,7 +433,7 @@ export default function TableroPage({
             <button
               type="button"
               onClick={() => setViewMode('cronograma')}
-              className={`px-3 py-1.5 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-3 py-1 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 viewMode === 'cronograma'
                   ? 'bg-slate-900 text-white'
                   : 'text-slate-600 hover:text-slate-900'
@@ -451,7 +448,7 @@ export default function TableroPage({
             <button
               type="button"
               onClick={() => openNewModal('Backlog')}
-              className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Nueva Tarea</span>
@@ -460,103 +457,98 @@ export default function TableroPage({
         </div>
       </div>
 
-      {/* Barra de Filtros */}
-      <div className="bg-white border border-slate-200 rounded-md p-3.5 space-y-3">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-          <div className="relative flex-1 max-w-xl">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar tarea por título, descripción, circuito, responsable o área..."
-              className="w-full pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-md text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-slate-500 outline-none"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setOnlyMine((v) => !v)}
-            className={`px-3 py-2 rounded-md text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              onlyMine
-                ? 'bg-red-600 text-white border-red-700'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Mis tareas</span>
-          </button>
+      {/* Barra única compacta: Buscador + Filtros a la derecha */}
+      <div className="bg-white border border-slate-200 rounded-md p-2.5 flex flex-wrap items-center gap-2 text-xs">
+        <div className="relative w-full sm:w-64 shrink-0">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Buscar tarea, circuito..."
+            className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-md text-xs text-slate-900 placeholder-slate-400 focus:border-slate-500 outline-none"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-slate-100 text-xs">
-          <div className="flex items-center gap-1.5 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <span>Filtros:</span>
-          </div>
+        <button
+          type="button"
+          onClick={() => setOnlyMine((v) => !v)}
+          className={`px-2.5 py-1.5 rounded-md text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+            onlyMine
+              ? 'bg-red-600 text-white border-red-700'
+              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+          }`}
+        >
+          <User className="w-3.5 h-3.5" />
+          <span>Mis tareas</span>
+        </button>
 
-          <select
-            value={filterResponsable}
-            onChange={(e) => setFilterResponsable(e.target.value)}
-            className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
+        <div className="hidden xl:flex items-center gap-1 text-slate-400 pl-1">
+          <Filter className="w-3.5 h-3.5" />
+        </div>
+
+        <select
+          value={filterResponsable}
+          onChange={(e) => setFilterResponsable(e.target.value)}
+          className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
+        >
+          <option value="Todos">Responsable: Todos</option>
+          <option value="__sin__">Sin asignar</option>
+          {usuarios.map((u) => (
+            <option key={u.usuario} value={u.usuario}>
+              {u.nombre}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={filterPrioridad}
+          onChange={(e) => setFilterPrioridad(e.target.value)}
+          className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
+        >
+          <option value="Todas">Prioridad: Todas</option>
+          {PRIORIDADES_TAREA.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={filterEstado}
+          onChange={(e) => setFilterEstado(e.target.value)}
+          className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
+        >
+          <option value="Todos">Estado: Todos</option>
+          {ESTADOS_TAREA.map((est) => (
+            <option key={est} value={est}>
+              {COL_META[est].label}
+            </option>
+          ))}
+        </select>
+
+        {(searchTerm ||
+          onlyMine ||
+          filterResponsable !== 'Todos' ||
+          filterPrioridad !== 'Todas' ||
+          filterEstado !== 'Todos') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm('');
+              setOnlyMine(false);
+              setFilterResponsable('Todos');
+              setFilterPrioridad('Todas');
+              setFilterEstado('Todos');
+            }}
+            className="text-red-600 font-semibold hover:underline ml-1 cursor-pointer"
           >
-            <option value="Todos">Responsable: Todos</option>
-            <option value="__sin__">Sin asignar</option>
-            {usuarios.map((u) => (
-              <option key={u.usuario} value={u.usuario}>
-                {u.nombre}
-              </option>
-            ))}
-          </select>
+            Restablecer
+          </button>
+        )}
 
-          <select
-            value={filterPrioridad}
-            onChange={(e) => setFilterPrioridad(e.target.value)}
-            className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
-          >
-            <option value="Todas">Prioridad: Todas</option>
-            {PRIORIDADES_TAREA.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={filterEstado}
-            onChange={(e) => setFilterEstado(e.target.value)}
-            className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
-          >
-            <option value="Todos">Estado: Todos</option>
-            {ESTADOS_TAREA.map((est) => (
-              <option key={est} value={est}>
-                {COL_META[est].label}
-              </option>
-            ))}
-          </select>
-
-          {(searchTerm ||
-            onlyMine ||
-            filterResponsable !== 'Todos' ||
-            filterPrioridad !== 'Todas' ||
-            filterEstado !== 'Todos') && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchTerm('');
-                setOnlyMine(false);
-                setFilterResponsable('Todos');
-                setFilterPrioridad('Todas');
-                setFilterEstado('Todos');
-              }}
-              className="text-red-600 font-semibold hover:underline ml-1 cursor-pointer"
-            >
-              Restablecer
-            </button>
-          )}
-
-          <div className="ml-auto text-slate-500 font-semibold text-xs">
-            <span className="text-slate-900 font-bold">{filtered.length}</span> tareas
-          </div>
+        <div className="ml-auto text-slate-500 font-semibold text-xs">
+          <span className="text-slate-900 font-bold">{filtered.length}</span> tareas
         </div>
       </div>
 
