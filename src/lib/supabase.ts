@@ -2,6 +2,7 @@ import 'server-only';
 import { SedeItem } from '../types/sede';
 import { CampoPersonalizado, ProyectoItem, TipoCampoPersonalizado } from '../types/proyecto';
 import { AtencionItem, EstadoAtencion } from '../types/atencion';
+import { EstadoTarea, PrioridadTarea, TareaItem } from '../types/tarea';
 
 // Credenciales solo del servidor (.env.local o variables de la plataforma); nunca llegan al navegador.
 // Las tablas proyectos y sedes tienen RLS sin permisos públicos: solo la clave secreta puede leer y escribir.
@@ -582,5 +583,206 @@ export async function deleteAtencionInSupabase(id: string): Promise<void> {
     headers: supabaseHeaders(),
   });
   if (!res.ok) throw await supabaseError(res, 'eliminación de atención');
+}
+
+// ============================================================================
+// TABLERO BACKLOG & CRONOGRAMA (TAREAS)
+// ============================================================================
+
+interface TareaRow {
+  id: string;
+  proyecto_id: string;
+  sede_id?: string | null;
+  circuito?: string | null;
+  sede_nombre?: string | null;
+  titulo: string;
+  descripcion?: string | null;
+  estado?: string | null;
+  prioridad?: string | null;
+  porcentaje_avance?: number | null;
+  responsable_usuario?: string | null;
+  responsable_nombre?: string | null;
+  fecha_inicio?: string | null;
+  fecha_fin?: string | null;
+  area?: string | null;
+  orden?: number | null;
+  creado_por?: string | null;
+  updated_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export function normalizeTareaRow(row: TareaRow): TareaItem {
+  const pct =
+    typeof row.porcentaje_avance === 'number' && !Number.isNaN(row.porcentaje_avance)
+      ? Math.max(0, Math.min(100, Math.round(row.porcentaje_avance)))
+      : 0;
+
+  return {
+    id: String(row.id),
+    proyectoId: String(row.proyecto_id),
+    sedeId: row.sede_id || '',
+    circuito: row.circuito || '',
+    sedeNombre: row.sede_nombre || '',
+    titulo: row.titulo || '',
+    descripcion: row.descripcion || '',
+    estado: (row.estado || 'Backlog') as EstadoTarea,
+    prioridad: (row.prioridad || 'Media') as PrioridadTarea,
+    porcentajeAvance: pct,
+    responsableUsuario: row.responsable_usuario || '',
+    responsableNombre: row.responsable_nombre || '',
+    fechaInicio: row.fecha_inicio || '',
+    fechaFin: row.fecha_fin || '',
+    area: row.area || '',
+    orden: typeof row.orden === 'number' ? row.orden : 0,
+    creadoPor: row.creado_por || undefined,
+    updatedBy: row.updated_by || undefined,
+    createdAt: row.created_at || undefined,
+    updatedAt: row.updated_at || undefined,
+  };
+}
+
+export async function getTareasFromSupabase(proyectoId?: string): Promise<TareaItem[]> {
+  const rows: TareaRow[] = [];
+  const filtro =
+    proyectoId && proyectoId !== 'all' ? `&proyecto_id=eq.${encodeURIComponent(proyectoId)}` : '';
+
+  for (let offset = 0; ; offset += FILAS_POR_BLOQUE) {
+    const url = `${supabaseConfig().url}/rest/v1/tareas?select=*${filtro}&order=orden.asc,created_at.desc&limit=${FILAS_POR_BLOQUE}&offset=${offset}`;
+    const res = await fetch(url, {
+      headers: supabaseHeaders({ Accept: 'application/json' }),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) throw await supabaseError(res, 'consulta de tareas');
+
+    const bloque: TareaRow[] = (await res.json()) || [];
+    rows.push(...bloque);
+    if (bloque.length < FILAS_POR_BLOQUE) break;
+  }
+
+  return rows.map(normalizeTareaRow);
+}
+
+export interface TareaInput {
+  proyectoId: string;
+  sedeId?: string;
+  circuito?: string;
+  sedeNombre?: string;
+  titulo: string;
+  descripcion?: string;
+  estado?: EstadoTarea;
+  prioridad?: PrioridadTarea;
+  porcentajeAvance?: number;
+  responsableUsuario?: string;
+  responsableNombre?: string;
+  fechaInicio?: string;
+  fechaFin?: string;
+  area?: string;
+  orden?: number;
+}
+
+export async function createTareaInSupabase(
+  fields: TareaInput,
+  creadoPor: string
+): Promise<TareaItem> {
+  const url = `${supabaseConfig().url}/rest/v1/tareas`;
+  const now = new Date().toISOString();
+  const estado = fields.estado || 'Backlog';
+  const pct =
+    fields.porcentajeAvance !== undefined
+      ? Math.max(0, Math.min(100, Math.round(Number(fields.porcentajeAvance))))
+      : estado === 'Completado'
+      ? 100
+      : 0;
+
+  const body = {
+    proyecto_id: fields.proyectoId,
+    sede_id: fields.sedeId?.trim() || null,
+    circuito: fields.circuito?.trim() || null,
+    sede_nombre: fields.sedeNombre?.trim() || null,
+    titulo: fields.titulo.trim(),
+    descripcion: fields.descripcion?.trim() || null,
+    estado,
+    prioridad: fields.prioridad || 'Media',
+    porcentaje_avance: pct,
+    responsable_usuario: fields.responsableUsuario?.trim() || null,
+    responsable_nombre: fields.responsableNombre?.trim() || null,
+    fecha_inicio: fields.fechaInicio?.trim() || null,
+    fecha_fin: fields.fechaFin?.trim() || null,
+    area: fields.area?.trim() || null,
+    orden: typeof fields.orden === 'number' ? fields.orden : 0,
+    creado_por: creadoPor,
+    updated_by: creadoPor,
+    updated_at: now,
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: supabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) throw await supabaseError(res, 'creación de tarea');
+
+  const created = await res.json();
+  return normalizeTareaRow(created?.[0]);
+}
+
+export async function updateTareaInSupabase(
+  id: string,
+  fields: Partial<TareaInput>,
+  actualizadoPor: string
+): Promise<TareaItem> {
+  const url = `${supabaseConfig().url}/rest/v1/tareas?id=eq.${encodeURIComponent(id)}`;
+
+  const body: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+    updated_by: actualizadoPor,
+  };
+
+  if (fields.sedeId !== undefined) body.sede_id = fields.sedeId.trim() || null;
+  if (fields.circuito !== undefined) body.circuito = fields.circuito.trim() || null;
+  if (fields.sedeNombre !== undefined) body.sede_nombre = fields.sedeNombre.trim() || null;
+  if (fields.titulo !== undefined) body.titulo = fields.titulo.trim();
+  if (fields.descripcion !== undefined) body.descripcion = fields.descripcion.trim() || null;
+  if (fields.estado !== undefined) body.estado = fields.estado;
+  if (fields.prioridad !== undefined) body.prioridad = fields.prioridad;
+  if (fields.porcentajeAvance !== undefined) {
+    body.porcentaje_avance = Math.max(0, Math.min(100, Math.round(Number(fields.porcentajeAvance))));
+  }
+  if (fields.responsableUsuario !== undefined) {
+    body.responsable_usuario = fields.responsableUsuario.trim() || null;
+  }
+  if (fields.responsableNombre !== undefined) {
+    body.responsable_nombre = fields.responsableNombre.trim() || null;
+  }
+  if (fields.fechaInicio !== undefined) body.fecha_inicio = fields.fechaInicio.trim() || null;
+  if (fields.fechaFin !== undefined) body.fecha_fin = fields.fechaFin.trim() || null;
+  if (fields.area !== undefined) body.area = fields.area.trim() || null;
+  if (fields.orden !== undefined) body.orden = fields.orden;
+
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers: supabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) throw await supabaseError(res, 'actualización de tarea');
+
+  const updated = await res.json();
+  if (!Array.isArray(updated) || updated.length === 0) {
+    throw new Error(`Supabase no encontró la tarea con id ${id} para actualizar`);
+  }
+  return normalizeTareaRow(updated[0]);
+}
+
+export async function deleteTareaInSupabase(id: string): Promise<void> {
+  const url = `${supabaseConfig().url}/rest/v1/tareas?id=eq.${encodeURIComponent(id)}`;
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: supabaseHeaders(),
+  });
+  if (!res.ok) throw await supabaseError(res, 'eliminación de tarea');
 }
 

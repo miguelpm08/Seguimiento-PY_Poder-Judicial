@@ -10,11 +10,12 @@ import {
   Settings,
   FolderKanban,
   History,
+  Kanban,
 } from 'lucide-react';
 import { Rol, puedeCrear } from '@/types/auth';
 import { ProyectoItem } from '@/types/proyecto';
 
-export type ActiveTab = 'sedes' | 'dashboard' | 'atenciones' | 'configuracion';
+export type ActiveTab = 'sedes' | 'dashboard' | 'atenciones' | 'tablero' | 'configuracion';
 
 const ETIQUETA_ROL: Record<Rol, string> = {
   admin: 'Administrador',
@@ -133,6 +134,11 @@ export default function Sidebar({
           <button onClick={() => onSelectTab('atenciones')} className={navItemClass('atenciones')}>
             <History className={`w-4 h-4 ${activeTab === 'atenciones' ? 'text-white' : 'text-slate-500'}`} />
             <span>Histórico de Atenciones</span>
+          </button>
+
+          <button onClick={() => onSelectTab('tablero')} className={navItemClass('tablero')}>
+            <Kanban className={`w-4 h-4 ${activeTab === 'tablero' ? 'text-white' : 'text-slate-500'}`} />
+            <span>Backlog & Cronograma</span>
           </button>
 
           {puedeCrear(rol) && (

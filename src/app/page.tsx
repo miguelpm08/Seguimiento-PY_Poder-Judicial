@@ -4,12 +4,14 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { SedeItem } from '@/types/sede';
 import { ProyectoItem } from '@/types/proyecto';
 import { AtencionItem, EstadoAtencion } from '@/types/atencion';
+import { EstadoTarea, PrioridadTarea, TareaItem, UsuarioAsignable } from '@/types/tarea';
 import { UsuarioSesion, puedeCrear, puedeEditar } from '@/types/auth';
 import LoginScreen from '@/components/LoginScreen';
 import Sidebar, { ActiveTab } from '@/components/Sidebar';
 import SedesTable from '@/components/SedesTable';
 import DashboardPage from '@/components/DashboardPage';
 import AtencionesPage from '@/components/AtencionesPage';
+import TableroPage from '@/components/TableroPage';
 import ConfiguracionPage from '@/components/ConfiguracionPage';
 import SedeDetailSubScreen from '@/components/SedeDetailSubScreen';
 import NewSedeModal from '@/components/NewSedeModal';
@@ -25,6 +27,10 @@ export default function Home() {
   const [atenciones, setAtenciones] = useState<AtencionItem[]>([]);
   const [atencionesLoading, setAtencionesLoading] = useState<boolean>(false);
   const [atencionesError, setAtencionesError] = useState<string | null>(null);
+  const [tareas, setTareas] = useState<TareaItem[]>([]);
+  const [tareasLoading, setTareasLoading] = useState<boolean>(false);
+  const [tareasError, setTareasError] = useState<string | null>(null);
+  const [usuariosAsignables, setUsuariosAsignables] = useState<UsuarioAsignable[]>([]);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -63,8 +69,59 @@ export default function Home() {
     setSedes([]);
     setAtenciones([]);
     setAtencionesError(null);
+    setTareas([]);
+    setTareasError(null);
+    setUsuariosAsignables([]);
     setHasLoaded(false);
     setLoadError(null);
+  }, []);
+
+  // Cargar tareas (Backlog & Cronograma) filtradas por proyectoId
+  const loadTareas = useCallback(
+    async (proyectoId: string) => {
+      if (!proyectoId) {
+        setTareas([]);
+        return;
+      }
+      setTareasLoading(true);
+      try {
+        const res = await fetch(`/api/tareas?proyectoId=${encodeURIComponent(proyectoId)}`, {
+          cache: 'no-store',
+        });
+        if (res.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success || !Array.isArray(data.tareas)) {
+          throw new Error(data?.error || 'No se pudo cargar el tablero de tareas.');
+        }
+        setTareas(data.tareas);
+        setTareasError(null);
+      } catch (err) {
+        console.error(err);
+        setTareas([]);
+        setTareasError(
+          (err instanceof Error && err.message) || 'No se pudo cargar el tablero de tareas.'
+        );
+      } finally {
+        setTareasLoading(false);
+      }
+    },
+    [handleSessionExpired]
+  );
+
+  // Cargar resumen de usuarios registrados para asignación de responsables en el Tablero
+  const loadUsuariosAsignables = useCallback(async () => {
+    try {
+      const res = await fetch('/api/usuarios?resumen=1', { cache: 'no-store' });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && Array.isArray(data.usuarios)) {
+        setUsuariosAsignables(data.usuarios);
+      }
+    } catch {
+      // No bloquea la plataforma si falla
+    }
   }, []);
 
   // Cargar histórico de atenciones filtrado por proyectoId (independiente de sedes)
@@ -183,7 +240,12 @@ export default function Home() {
           localStorage.setItem(STORAGE_PROYECTO_KEY, nextId);
         }
 
-        await Promise.all([loadSedes(nextId, true), loadAtenciones(nextId)]);
+        await Promise.all([
+          loadSedes(nextId, true),
+          loadAtenciones(nextId),
+          loadTareas(nextId),
+          loadUsuariosAsignables(),
+        ]);
       } catch (err) {
         console.error(err);
         setLoadError(
@@ -194,7 +256,7 @@ export default function Home() {
         setIsRefreshing(false);
       }
     },
-    [handleSessionExpired, loadSedes, loadAtenciones]
+    [handleSessionExpired, loadSedes, loadAtenciones, loadTareas, loadUsuariosAsignables]
   );
 
   // Recuperar sesión al iniciar
@@ -241,8 +303,9 @@ export default function Home() {
       setSelectedSedeForSubScreen(null);
       loadSedes(proyectoId, false);
       loadAtenciones(proyectoId);
+      loadTareas(proyectoId);
     },
-    [loadSedes, loadAtenciones]
+    [loadSedes, loadAtenciones, loadTareas]
   );
 
   const handleLoginSuccess = (usuario: UsuarioSesion) => {
@@ -461,6 +524,89 @@ export default function Home() {
     showNotification('Registro de atención eliminado.', 'info');
   };
 
+  // Crear tarea en Backlog / Cronograma
+  const handleCreateTarea = async (fields: {
+    proyectoId: string;
+    sedeId?: string;
+    circuito?: string;
+    sedeNombre?: string;
+    titulo: string;
+    descripcion?: string;
+    estado: EstadoTarea;
+    prioridad: PrioridadTarea;
+    porcentajeAvance: number;
+    responsableUsuario?: string;
+    responsableNombre?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    area?: string;
+  }) => {
+    const res = await fetch('/api/tareas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.tarea) {
+      failRequest(res, data, 'No se pudo crear la tarea.');
+    }
+
+    const created = data.tarea as TareaItem;
+    setTareas((prev) => [created, ...prev]);
+    showNotification(`Tarea "${created.titulo}" creada.`, 'success');
+  };
+
+  // Actualizar o mover tarea
+  const handleUpdateTarea = async (
+    id: string,
+    fields: Partial<{
+      sedeId: string;
+      circuito: string;
+      sedeNombre: string;
+      titulo: string;
+      descripcion: string;
+      estado: EstadoTarea;
+      prioridad: PrioridadTarea;
+      porcentajeAvance: number;
+      responsableUsuario: string;
+      responsableNombre: string;
+      fechaInicio: string;
+      fechaFin: string;
+      area: string;
+    }>
+  ) => {
+    const res = await fetch('/api/tareas', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.tarea) {
+      failRequest(res, data, 'No se pudo actualizar la tarea.');
+    }
+
+    const updated = data.tarea as TareaItem;
+    setTareas((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    showNotification('Tarea actualizada.', 'success');
+  };
+
+  // Eliminar tarea (solo admin)
+  const handleDeleteTarea = async (id: string) => {
+    const res = await fetch(`/api/tareas?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success) {
+      failRequest(res, data, 'No se pudo eliminar la tarea.');
+    }
+
+    setTareas((prev) => prev.filter((t) => t.id !== id));
+    showNotification('Tarea eliminada.', 'info');
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-red-600">
@@ -475,9 +621,11 @@ export default function Home() {
 
   const tituloCabecera =
     activeTab === 'configuracion'
-      ? 'CONFIGURACIÓN DE PROYECTOS'
+      ? 'CONFIGURACIÓN'
       : activeTab === 'atenciones'
       ? `HISTÓRICO DE ATENCIONES — ${activeProyecto ? activeProyecto.nombre.toUpperCase() : 'TODOS LOS PROYECTOS'}`
+      : activeTab === 'tablero'
+      ? `BACKLOG & CRONOGRAMA — ${activeProyecto ? activeProyecto.nombre.toUpperCase() : 'TODOS LOS PROYECTOS'}`
       : activeProyecto
       ? activeProyecto.nombre.toUpperCase()
       : 'TODOS LOS PROYECTOS';
@@ -516,6 +664,8 @@ export default function Home() {
                 ? 'Dashboards & KPIs'
                 : activeTab === 'atenciones'
                 ? `Atenciones (${atenciones.length})`
+                : activeTab === 'tablero'
+                ? `Tareas (${tareas.length})`
                 : activeTab === 'configuracion'
                 ? `${proyectos.filter((p) => p.activo).length} Proyectos Activos`
                 : `Circuitos (${sedes.length})`}
@@ -580,6 +730,23 @@ export default function Home() {
               }}
               onCreateProyecto={handleCreateProyecto}
               onUpdateProyecto={handleUpdateProyecto}
+            />
+          ) : activeTab === 'tablero' ? (
+            <TableroPage
+              tareas={tareas}
+              isLoading={tareasLoading}
+              error={tareasError}
+              sedes={sedes}
+              proyectos={proyectos}
+              activeProyecto={activeProyecto}
+              usuarios={usuariosAsignables}
+              currentUsername={user.usuario}
+              canEdit={puedeEditar(user.rol)}
+              canDelete={puedeCrear(user.rol)}
+              onRetry={() => loadTareas(selectedProyectoId)}
+              onCreate={handleCreateTarea}
+              onUpdate={handleUpdateTarea}
+              onDelete={handleDeleteTarea}
             />
           ) : activeTab === 'atenciones' ? (
             <AtencionesPage

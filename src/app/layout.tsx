@@ -16,8 +16,12 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Proyecto Poder Judicial | ON Empresas",
-  description: "Seguimiento de conectividad de sedes del Poder Judicial del Perú",
+  title: "Seguimiento Dream Team",
+  description: "Plataforma Multi-Proyecto de Seguimiento — ON Empresas",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
   robots: { index: false, follow: false },
 };
 

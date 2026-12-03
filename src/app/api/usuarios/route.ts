@@ -59,7 +59,8 @@ function normalizeUser(u: SupabaseAuthUser) {
 }
 
 export async function GET(request: NextRequest) {
-  const auth = exigirRol(request, puedeCrear);
+  const resumen = request.nextUrl.searchParams.get('resumen') === '1';
+  const auth = exigirRol(request, resumen ? () => true : puedeCrear);
   if (auth.error) return auth.error;
 
   try {
@@ -79,6 +80,13 @@ export async function GET(request: NextRequest) {
     const usuarios = rawUsers
       .map(normalizeUser)
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+    if (resumen) {
+      return NextResponse.json({
+        success: true,
+        usuarios: usuarios.map((u) => ({ usuario: u.usuario, nombre: u.nombre, rol: u.rol })),
+      });
+    }
 
     return NextResponse.json({ success: true, usuarios });
   } catch (err) {

@@ -1,0 +1,1279 @@
+'use client';
+
+import React, { useState, useMemo, useDeferredValue, useEffect } from 'react';
+import {
+  ESTADOS_TAREA,
+  EstadoTarea,
+  PRIORIDADES_TAREA,
+  PrioridadTarea,
+  TareaItem,
+  UsuarioAsignable,
+} from '@/types/tarea';
+import { SedeItem } from '@/types/sede';
+import { ProyectoItem } from '@/types/proyecto';
+import {
+  Kanban,
+  List,
+  GanttChart,
+  Plus,
+  Search,
+  Filter,
+  Calendar,
+  User,
+  Save,
+  Trash2,
+  X,
+  RefreshCw,
+  AlertCircle,
+} from 'lucide-react';
+
+type ViewMode = 'tablero' | 'lista' | 'cronograma';
+
+interface TableroPageProps {
+  tareas: TareaItem[];
+  isLoading: boolean;
+  error: string | null;
+  sedes: SedeItem[];
+  proyectos: ProyectoItem[];
+  activeProyecto: ProyectoItem | null;
+  usuarios: UsuarioAsignable[];
+  currentUsername: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  onRetry: () => void;
+  onCreate: (fields: {
+    proyectoId: string;
+    sedeId?: string;
+    circuito?: string;
+    sedeNombre?: string;
+    titulo: string;
+    descripcion?: string;
+    estado: EstadoTarea;
+    prioridad: PrioridadTarea;
+    porcentajeAvance: number;
+    responsableUsuario?: string;
+    responsableNombre?: string;
+    fechaInicio?: string;
+    fechaFin?: string;
+    area?: string;
+  }) => Promise<void>;
+  onUpdate: (
+    id: string,
+    fields: Partial<{
+      sedeId: string;
+      circuito: string;
+      sedeNombre: string;
+      titulo: string;
+      descripcion: string;
+      estado: EstadoTarea;
+      prioridad: PrioridadTarea;
+      porcentajeAvance: number;
+      responsableUsuario: string;
+      responsableNombre: string;
+      fechaInicio: string;
+      fechaFin: string;
+      area: string;
+    }>
+  ) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}
+
+const COL_META: Record<
+  EstadoTarea,
+  { label: string; headerBg: string; dotColor: string; barBg: string; fillBg: string }
+> = {
+  Backlog: {
+    label: 'Backlog',
+    headerBg: 'bg-slate-100 border-slate-200 text-slate-700',
+    dotColor: 'bg-slate-400',
+    barBg: 'bg-slate-200 border-slate-300 text-slate-800',
+    fillBg: 'bg-slate-500',
+  },
+  'En Progreso': {
+    label: 'En Progreso',
+    headerBg: 'bg-blue-50 border-blue-200 text-blue-800',
+    dotColor: 'bg-blue-500',
+    barBg: 'bg-blue-100 border-blue-300 text-blue-900',
+    fillBg: 'bg-blue-600',
+  },
+  Bloqueado: {
+    label: 'Bloqueado / Espera',
+    headerBg: 'bg-amber-50 border-amber-200 text-amber-800',
+    dotColor: 'bg-amber-500',
+    barBg: 'bg-amber-100 border-amber-300 text-amber-900',
+    fillBg: 'bg-amber-500',
+  },
+  Completado: {
+    label: 'Completado',
+    headerBg: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+    dotColor: 'bg-emerald-500',
+    barBg: 'bg-emerald-100 border-emerald-300 text-emerald-900',
+    fillBg: 'bg-emerald-600',
+  },
+};
+
+const PRIORIDAD_BADGE: Record<PrioridadTarea, string> = {
+  Alta: 'bg-red-50 text-red-700 border-red-200',
+  Media: 'bg-amber-50 text-amber-700 border-amber-200',
+  Baja: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+
+function parseISODate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function diffDays(a: Date, b: Date): number {
+  return Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+function addDays(d: Date, days: number): Date {
+  const copy = new Date(d.getTime());
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
+function formatShortDate(d: Date): string {
+  return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
+}
+
+export default function TableroPage({
+  tareas,
+  isLoading,
+  error,
+  sedes,
+  proyectos,
+  activeProyecto,
+  usuarios,
+  currentUsername,
+  canEdit,
+  canDelete,
+  onRetry,
+  onCreate,
+  onUpdate,
+  onDelete,
+}: TableroPageProps) {
+  const [viewMode, setViewMode] = useState<ViewMode>('tablero');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterResponsable, setFilterResponsable] = useState('Todos');
+  const [filterPrioridad, setFilterPrioridad] = useState('Todas');
+  const [filterEstado, setFilterEstado] = useState('Todos');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<EstadoTarea | null>(null);
+  const [ganttZoom, setGanttZoom] = useState<'compact' | 'detail'>('compact');
+
+  // Modal de tarea
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTarea, setEditingTarea] = useState<TareaItem | null>(null);
+  const [proyectoId, setProyectoId] = useState('');
+  const [titulo, setTitulo] = useState('');
+  const [descripcion, setDescripcion] = useState('');
+  const [estado, setEstado] = useState<EstadoTarea>('Backlog');
+  const [prioridad, setPrioridad] = useState<PrioridadTarea>('Media');
+  const [porcentajeAvance, setPorcentajeAvance] = useState<number>(0);
+  const [responsableUsuario, setResponsableUsuario] = useState('');
+  const [fechaInicio, setFechaInicio] = useState('');
+  const [fechaFin, setFechaFin] = useState('');
+  const [area, setArea] = useState('');
+  const [sedeId, setSedeId] = useState('');
+  const [sedeSearch, setSedeSearch] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [modalOpen]);
+
+  const deferredSearch = useDeferredValue(searchTerm);
+  const todayISO = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const proyectoById = useMemo(
+    () => new Map(proyectos.map((p) => [p.id, p])),
+    [proyectos]
+  );
+
+  const filtered = useMemo(() => {
+    const term = deferredSearch.trim().toLowerCase();
+    return tareas.filter((t) => {
+      const matchSearch =
+        !term ||
+        [
+          t.titulo,
+          t.descripcion,
+          t.circuito,
+          t.sedeNombre,
+          t.responsableNombre,
+          t.responsableUsuario,
+          t.area,
+          proyectoById.get(t.proyectoId)?.nombre,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(term);
+
+      const matchMine = !onlyMine || t.responsableUsuario === currentUsername;
+      const matchResp =
+        filterResponsable === 'Todos'
+          ? true
+          : filterResponsable === '__sin__'
+          ? !t.responsableUsuario
+          : t.responsableUsuario === filterResponsable;
+      const matchPrio = filterPrioridad === 'Todas' || t.prioridad === filterPrioridad;
+      const matchEst = filterEstado === 'Todos' || t.estado === filterEstado;
+
+      return matchSearch && matchMine && matchResp && matchPrio && matchEst;
+    });
+  }, [
+    tareas,
+    deferredSearch,
+    onlyMine,
+    currentUsername,
+    filterResponsable,
+    filterPrioridad,
+    filterEstado,
+    proyectoById,
+  ]);
+
+  const sedesParaModal = useMemo(() => {
+    const byProy = proyectoId ? sedes.filter((s) => s.proyectoId === proyectoId) : sedes;
+    const term = sedeSearch.trim().toLowerCase();
+    const list = term
+      ? byProy.filter((s) =>
+          [s.circuito, s.title, s.departamento].filter(Boolean).join(' ').toLowerCase().includes(term)
+        )
+      : byProy;
+    return list.slice(0, 100);
+  }, [sedes, proyectoId, sedeSearch]);
+
+  const openNewModal = (defaultEstado: EstadoTarea = 'Backlog') => {
+    const activos = proyectos.filter((p) => p.activo);
+    setEditingTarea(null);
+    setProyectoId(activeProyecto?.id || activos[0]?.id || '');
+    setTitulo('');
+    setDescripcion('');
+    setEstado(defaultEstado);
+    setPrioridad('Media');
+    setPorcentajeAvance(defaultEstado === 'Completado' ? 100 : 0);
+    setResponsableUsuario('');
+    setFechaInicio(todayISO);
+    setFechaFin('');
+    setArea('');
+    setSedeId('');
+    setSedeSearch('');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (t: TareaItem) => {
+    setEditingTarea(t);
+    setProyectoId(t.proyectoId);
+    setTitulo(t.titulo);
+    setDescripcion(t.descripcion || '');
+    setEstado(t.estado);
+    setPrioridad(t.prioridad);
+    setPorcentajeAvance(t.porcentajeAvance);
+    setResponsableUsuario(t.responsableUsuario || '');
+    setFechaInicio(t.fechaInicio || '');
+    setFechaFin(t.fechaFin || '');
+    setArea(t.area || '');
+    setSedeId(t.sedeId || '');
+    setSedeSearch('');
+    setModalOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!titulo.trim()) return;
+    if (!editingTarea && !proyectoId) return;
+
+    const userObj = usuarios.find((u) => u.usuario === responsableUsuario);
+    const sedeObj = sedeId ? sedes.find((s) => s.id === sedeId) : undefined;
+
+    setIsSaving(true);
+    try {
+      if (editingTarea) {
+        await onUpdate(editingTarea.id, {
+          titulo: titulo.trim(),
+          descripcion: descripcion.trim(),
+          estado,
+          prioridad,
+          porcentajeAvance,
+          responsableUsuario: responsableUsuario || '',
+          responsableNombre: userObj?.nombre || (responsableUsuario || ''),
+          fechaInicio: fechaInicio || '',
+          fechaFin: fechaFin || '',
+          area: area.trim(),
+          sedeId: sedeId || '',
+          circuito: sedeObj?.circuito || '',
+          sedeNombre: sedeObj?.title || '',
+        });
+      } else {
+        await onCreate({
+          proyectoId,
+          titulo: titulo.trim(),
+          descripcion: descripcion.trim(),
+          estado,
+          prioridad,
+          porcentajeAvance,
+          responsableUsuario: responsableUsuario || undefined,
+          responsableNombre: userObj?.nombre || undefined,
+          fechaInicio: fechaInicio || undefined,
+          fechaFin: fechaFin || undefined,
+          area: area.trim() || undefined,
+          sedeId: sedeId || undefined,
+          circuito: sedeObj?.circuito || undefined,
+          sedeNombre: sedeObj?.title || undefined,
+        });
+      }
+      setModalOpen(false);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDropOnColumn = async (targetEstado: EstadoTarea) => {
+    setDragOverCol(null);
+    if (!draggedId || !canEdit) return;
+    const item = tareas.find((t) => t.id === draggedId);
+    setDraggedId(null);
+    if (!item || item.estado === targetEstado) return;
+
+    const patch: Partial<{ estado: EstadoTarea; porcentajeAvance: number }> = {
+      estado: targetEstado,
+    };
+    if (targetEstado === 'Completado' && item.porcentajeAvance < 100) {
+      patch.porcentajeAvance = 100;
+    }
+    await onUpdate(item.id, patch);
+  };
+
+  // Cálculo del rango de fechas para la vista Cronograma (Gantt)
+  const ganttData = useMemo(() => {
+    const conFechas = filtered
+      .filter((t) => t.fechaInicio || t.fechaFin)
+      .sort((a, b) => {
+        const fa = a.fechaInicio || a.fechaFin || '';
+        const fb = b.fechaInicio || b.fechaFin || '';
+        return fa.localeCompare(fb);
+      });
+    const sinFechas = filtered.filter((t) => !t.fechaInicio && !t.fechaFin);
+
+    const today = parseISODate(todayISO);
+    let minDate = addDays(today, -3);
+    let maxDate = addDays(today, 21);
+
+    for (const t of conFechas) {
+      const start = parseISODate(t.fechaInicio || t.fechaFin!);
+      const end = parseISODate(t.fechaFin || t.fechaInicio!);
+      if (start < minDate) minDate = addDays(start, -2);
+      if (end > maxDate) maxDate = addDays(end, 4);
+    }
+
+    const totalDays = Math.max(14, diffDays(minDate, maxDate) + 1);
+    const days: Date[] = [];
+    for (let i = 0; i < totalDays; i++) {
+      days.push(addDays(minDate, i));
+    }
+
+    const todayOffset = diffDays(minDate, today);
+
+    return { conFechas, sinFechas, minDate, totalDays, days, todayOffset };
+  }, [filtered, todayISO]);
+
+  const dayWidth = ganttZoom === 'detail' ? 40 : 24;
+
+  const isOverdue = (t: TareaItem) =>
+    Boolean(t.fechaFin && t.estado !== 'Completado' && t.fechaFin < todayISO);
+
+  return (
+    <div className="w-full space-y-4">
+      {/* Cabecera */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-widest">
+            Gestión Ágil de Pendientes
+          </span>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
+            Backlog & Cronograma — {activeProyecto ? activeProyecto.nombre : 'Todos los Proyectos'}
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Visualiza tus pendientes como tablero Kanban, lista de backlog o cronograma Gantt con porcentaje de avance.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* Selector de Vista */}
+          <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('tablero')}
+              className={`px-3 py-1.5 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                viewMode === 'tablero'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Kanban className="w-3.5 h-3.5" />
+              <span>Tablero</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('lista')}
+              className={`px-3 py-1.5 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                viewMode === 'lista'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>Lista</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('cronograma')}
+              className={`px-3 py-1.5 rounded-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                viewMode === 'cronograma'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <GanttChart className="w-3.5 h-3.5" />
+              <span>Cronograma</span>
+            </button>
+          </div>
+
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => openNewModal('Backlog')}
+              className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nueva Tarea</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Barra de Filtros */}
+      <div className="bg-white border border-slate-200 rounded-md p-3.5 space-y-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+          <div className="relative flex-1 max-w-xl">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Buscar tarea por título, descripción, circuito, responsable o área..."
+              className="w-full pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-md text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-slate-500 outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setOnlyMine((v) => !v)}
+            className={`px-3 py-2 rounded-md text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              onlyMine
+                ? 'bg-red-600 text-white border-red-700'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            <User className="w-3.5 h-3.5" />
+            <span>Mis tareas</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-2.5 border-t border-slate-100 text-xs">
+          <div className="flex items-center gap-1.5 text-slate-500 font-semibold uppercase tracking-wider text-[10px]">
+            <Filter className="w-3.5 h-3.5 text-slate-400" />
+            <span>Filtros:</span>
+          </div>
+
+          <select
+            value={filterResponsable}
+            onChange={(e) => setFilterResponsable(e.target.value)}
+            className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
+          >
+            <option value="Todos">Responsable: Todos</option>
+            <option value="__sin__">Sin asignar</option>
+            {usuarios.map((u) => (
+              <option key={u.usuario} value={u.usuario}>
+                {u.nombre}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filterPrioridad}
+            onChange={(e) => setFilterPrioridad(e.target.value)}
+            className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
+          >
+            <option value="Todas">Prioridad: Todas</option>
+            {PRIORIDADES_TAREA.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filterEstado}
+            onChange={(e) => setFilterEstado(e.target.value)}
+            className="py-1.5 px-2.5 bg-white border border-slate-300 rounded-md text-xs text-slate-700 outline-none focus:border-slate-500"
+          >
+            <option value="Todos">Estado: Todos</option>
+            {ESTADOS_TAREA.map((est) => (
+              <option key={est} value={est}>
+                {COL_META[est].label}
+              </option>
+            ))}
+          </select>
+
+          {(searchTerm ||
+            onlyMine ||
+            filterResponsable !== 'Todos' ||
+            filterPrioridad !== 'Todas' ||
+            filterEstado !== 'Todos') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm('');
+                setOnlyMine(false);
+                setFilterResponsable('Todos');
+                setFilterPrioridad('Todas');
+                setFilterEstado('Todos');
+              }}
+              className="text-red-600 font-semibold hover:underline ml-1 cursor-pointer"
+            >
+              Restablecer
+            </button>
+          )}
+
+          <div className="ml-auto text-slate-500 font-semibold text-xs">
+            <span className="text-slate-900 font-bold">{filtered.length}</span> tareas
+          </div>
+        </div>
+      </div>
+
+      {/* Estados de error / carga */}
+      {error ? (
+        <div className="bg-white border border-red-200 rounded-md p-6 text-center space-y-2">
+          <p className="text-sm font-semibold text-slate-900">No se pudo cargar el tablero</p>
+          <p className="text-xs text-slate-500">{error}</p>
+          <p className="text-[11px] text-slate-400">
+            Si aún no ejecutaste <code className="font-mono">008_tablero_tareas.sql</code> en
+            Supabase, ejecútalo en el SQL Editor y reintenta.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Reintentar</span>
+          </button>
+        </div>
+      ) : isLoading ? (
+        <div className="bg-white border border-slate-200 rounded-md p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+          <div className="w-4 h-4 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></div>
+          <span>Cargando tablero y cronograma...</span>
+        </div>
+      ) : viewMode === 'tablero' ? (
+        /* ==================== VISTA 1: TABLERO KANBAN ==================== */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+          {ESTADOS_TAREA.map((col) => {
+            const colTasks = filtered.filter((t) => t.estado === col);
+            const meta = COL_META[col];
+            const isOver = dragOverCol === col;
+            return (
+              <div
+                key={col}
+                onDragOver={(e) => {
+                  if (!canEdit) return;
+                  e.preventDefault();
+                  setDragOverCol(col);
+                }}
+                onDragLeave={() => setDragOverCol((prev) => (prev === col ? null : prev))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDropOnColumn(col);
+                }}
+                className={`rounded-md border bg-slate-100/70 flex flex-col min-h-[420px] transition-colors ${
+                  isOver ? 'border-red-500 ring-2 ring-red-200 bg-red-50/30' : 'border-slate-200'
+                }`}
+              >
+                {/* Cabecera de columna */}
+                <div
+                  className={`px-3.5 py-2.5 border-b rounded-t-md flex items-center justify-between ${meta.headerBg}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2 h-2 rounded-full ${meta.dotColor}`}></span>
+                    <span className="text-xs font-bold uppercase tracking-wider">{meta.label}</span>
+                    <span className="px-1.5 py-0.5 rounded-sm bg-white/80 text-[10px] font-bold">
+                      {colTasks.length}
+                    </span>
+                  </div>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() => openNewModal(col)}
+                      className="p-1 rounded-sm hover:bg-white/70 cursor-pointer"
+                      title={`Agregar tarea en ${meta.label}`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Tarjetas */}
+                <div className="p-2.5 space-y-2.5 flex-1">
+                  {colTasks.length === 0 ? (
+                    <div className="py-10 text-center text-[11px] text-slate-400">
+                      Sin tareas en esta columna
+                    </div>
+                  ) : (
+                    colTasks.map((t) => {
+                      const vencida = isOverdue(t);
+                      const proy = proyectoById.get(t.proyectoId);
+                      return (
+                        <div
+                          key={t.id}
+                          draggable={canEdit}
+                          onDragStart={() => setDraggedId(t.id)}
+                          onDragEnd={() => {
+                            setDraggedId(null);
+                            setDragOverCol(null);
+                          }}
+                          onClick={() => openEditModal(t)}
+                          className={`p-3 rounded-md bg-white border shadow-2xs hover:border-slate-400 transition-colors cursor-pointer space-y-2 ${
+                            vencida ? 'border-red-300' : 'border-slate-200'
+                          } ${draggedId === t.id ? 'opacity-50' : ''}`}
+                        >
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-1.5 py-0.5 rounded-sm text-[10px] font-bold border ${PRIORIDAD_BADGE[t.prioridad]}`}
+                            >
+                              {t.prioridad}
+                            </span>
+                            {!activeProyecto && proy && (
+                              <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 truncate max-w-[120px]">
+                                {proy.nombre}
+                              </span>
+                            )}
+                            {t.area && (
+                              <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-slate-50 text-slate-500 border border-slate-200 truncate max-w-[100px]">
+                                {t.area}
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-xs font-bold text-slate-900 leading-snug">{t.titulo}</p>
+
+                          {t.circuito && (
+                            <p className="text-[10px] font-mono text-slate-500 truncate">
+                              Circuito: {t.circuito}
+                              {t.sedeNombre ? ` • ${t.sedeNombre}` : ''}
+                            </p>
+                          )}
+
+                          {/* Barra de % de avance */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px] text-slate-500 font-semibold">
+                              <span>Avance</span>
+                              <span className="tabular-nums text-slate-700">
+                                {t.porcentajeAvance}%
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 bg-slate-100 rounded-sm overflow-hidden">
+                              <div
+                                className={`h-full ${meta.fillBg} transition-all`}
+                                style={{ width: `${t.porcentajeAvance}%` }}
+                              ></div>
+                            </div>
+                          </div>
+
+                          {/* Pie de tarjeta: Responsable y fechas */}
+                          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px]">
+                            <span className="inline-flex items-center gap-1 text-slate-600 font-medium truncate">
+                              <span className="w-4 h-4 rounded-sm bg-slate-800 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                                {(t.responsableNombre || '?').substring(0, 1).toUpperCase()}
+                              </span>
+                              <span className="truncate">
+                                {t.responsableNombre || 'Sin asignar'}
+                              </span>
+                            </span>
+
+                            {(t.fechaInicio || t.fechaFin) && (
+                              <span
+                                className={`inline-flex items-center gap-1 font-mono shrink-0 ${
+                                  vencida ? 'text-red-600 font-bold' : 'text-slate-400'
+                                }`}
+                              >
+                                {vencida && <AlertCircle className="w-3 h-3" />}
+                                {t.fechaFin || t.fechaInicio}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : viewMode === 'lista' ? (
+        /* ==================== VISTA 2: LISTA BACKLOG ==================== */
+        <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
+          <div className="overflow-x-auto w-full">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-600 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-200">
+                  <th className="py-2.5 px-3 min-w-[240px]">Tarea</th>
+                  <th className="py-2.5 px-3 w-36">Estado</th>
+                  <th className="py-2.5 px-3 w-24">Prioridad</th>
+                  <th className="py-2.5 px-3 w-40">Responsable</th>
+                  <th className="py-2.5 px-3 w-28">Inicio</th>
+                  <th className="py-2.5 px-3 w-28">Fin</th>
+                  <th className="py-2.5 px-3 w-36">Avance</th>
+                  <th className="py-2.5 px-3 w-36">Circuito</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-slate-400">
+                      No hay tareas registradas con los filtros actuales.
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((t) => {
+                    const vencida = isOverdue(t);
+                    const meta = COL_META[t.estado];
+                    return (
+                      <tr
+                        key={t.id}
+                        onClick={() => openEditModal(t)}
+                        className="hover:bg-red-50/40 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 px-3">
+                          <p className="font-semibold text-slate-900">{t.titulo}</p>
+                          {(t.area || t.descripcion) && (
+                            <p className="text-[11px] text-slate-500 truncate max-w-[320px]">
+                              {[t.area, t.descripcion].filter(Boolean).join(' • ')}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-[11px] font-semibold border ${meta.headerBg}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${meta.dotColor}`}></span>
+                            {meta.label}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-sm text-[10px] font-bold border ${PRIORIDAD_BADGE[t.prioridad]}`}
+                          >
+                            {t.prioridad}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-700 font-medium truncate max-w-[160px]">
+                          {t.responsableNombre || <span className="text-slate-400">Sin asignar</span>}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                          {t.fechaInicio || '—'}
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 font-mono text-[11px] whitespace-nowrap ${
+                            vencida ? 'text-red-600 font-bold' : 'text-slate-600'
+                          }`}
+                        >
+                          {t.fechaFin || '—'}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-20 h-2 bg-slate-100 rounded-sm overflow-hidden">
+                              <div
+                                className={`h-full ${meta.fillBg}`}
+                                style={{ width: `${t.porcentajeAvance}%` }}
+                              ></div>
+                            </div>
+                            <span className="font-mono text-[11px] font-semibold text-slate-700 tabular-nums">
+                              {t.porcentajeAvance}%
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                          {t.circuito || <span className="text-slate-400">General</span>}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* ==================== VISTA 3: CRONOGRAMA (GANTT) ==================== */
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-md overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-700 flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-red-600" />
+                <span>
+                  Cronograma de Actividades ({ganttData.conFechas.length} con fechas)
+                </span>
+              </span>
+              <div className="inline-flex rounded-sm border border-slate-300 bg-white p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setGanttZoom('compact')}
+                  className={`px-2.5 py-0.5 rounded-sm font-semibold cursor-pointer ${
+                    ganttZoom === 'compact' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                  }`}
+                >
+                  Compacto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGanttZoom('detail')}
+                  className={`px-2.5 py-0.5 rounded-sm font-semibold cursor-pointer ${
+                    ganttZoom === 'detail' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                  }`}
+                >
+                  Detallado
+                </button>
+              </div>
+            </div>
+
+            {ganttData.conFechas.length === 0 ? (
+              <div className="p-10 text-center text-xs text-slate-400">
+                Ninguna tarea tiene fecha de inicio o fin asignada todavía. Agrega fechas a tus tareas para visualizarlas en el cronograma.
+              </div>
+            ) : (
+              <div className="overflow-x-auto w-full">
+                <div
+                  className="min-w-max"
+                  style={{ width: `${280 + ganttData.totalDays * dayWidth}px` }}
+                >
+                  {/* Cabecera de días */}
+                  <div className="flex border-b border-slate-200 bg-slate-100 text-[10px] font-semibold text-slate-600">
+                    <div className="w-[280px] shrink-0 px-3 py-2 border-r border-slate-200 sticky left-0 bg-slate-100 z-10 uppercase tracking-wider">
+                      Tarea / Responsable
+                    </div>
+                    <div className="flex">
+                      {ganttData.days.map((d, idx) => {
+                        const isToday = idx === ganttData.todayOffset;
+                        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                        const showLabel = ganttZoom === 'detail' || idx % 2 === 0 || isToday;
+                        return (
+                          <div
+                            key={idx}
+                            style={{ width: `${dayWidth}px` }}
+                            className={`shrink-0 py-2 text-center border-r border-slate-200/70 ${
+                              isToday
+                                ? 'bg-red-600 text-white font-bold'
+                                : isWeekend
+                                ? 'bg-slate-200/60 text-slate-500'
+                                : ''
+                            }`}
+                            title={d.toLocaleDateString('es-PE', {
+                              weekday: 'short',
+                              day: '2-digit',
+                              month: 'short',
+                            })}
+                          >
+                            {showLabel ? formatShortDate(d).replace(' ', '\n') : ''}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Filas de tareas */}
+                  <div className="divide-y divide-slate-100">
+                    {ganttData.conFechas.map((t) => {
+                      const start = parseISODate(t.fechaInicio || t.fechaFin!);
+                      const end = parseISODate(t.fechaFin || t.fechaInicio!);
+                      const startIdx = Math.max(0, diffDays(ganttData.minDate, start));
+                      const durationDays = Math.max(1, diffDays(start, end) + 1);
+                      const leftPx = startIdx * dayWidth;
+                      const widthPx = durationDays * dayWidth;
+                      const meta = COL_META[t.estado];
+                      const vencida = isOverdue(t);
+
+                      return (
+                        <div
+                          key={t.id}
+                          onClick={() => openEditModal(t)}
+                          className="flex items-center hover:bg-slate-50 cursor-pointer group"
+                        >
+                          <div className="w-[280px] shrink-0 px-3 py-2.5 border-r border-slate-200 sticky left-0 bg-white group-hover:bg-slate-50 z-10">
+                            <p className="text-xs font-semibold text-slate-900 truncate" title={t.titulo}>
+                              {t.titulo}
+                            </p>
+                            <div className="flex items-center justify-between text-[10px] text-slate-400 mt-0.5">
+                              <span className="truncate">{t.responsableNombre || 'Sin asignar'}</span>
+                              <span className="font-mono font-bold text-slate-600 ml-2">
+                                {t.porcentajeAvance}%
+                              </span>
+                            </div>
+                          </div>
+
+                          <div
+                            className="relative h-11 flex-1"
+                            style={{ width: `${ganttData.totalDays * dayWidth}px` }}
+                          >
+                            {/* Línea vertical de HOY */}
+                            {ganttData.todayOffset >= 0 && ganttData.todayOffset < ganttData.totalDays && (
+                              <div
+                                className="absolute top-0 bottom-0 w-0.5 bg-red-500/70 z-10 pointer-events-none"
+                                style={{
+                                  left: `${ganttData.todayOffset * dayWidth + dayWidth / 2}px`,
+                                }}
+                              />
+                            )}
+
+                            {/* Barra de la tarea con relleno de % de avance */}
+                            <div
+                              style={{ left: `${leftPx + 2}px`, width: `${Math.max(widthPx - 4, 18)}px` }}
+                              className={`absolute top-2 h-7 rounded-sm border overflow-hidden flex items-center ${meta.barBg} ${
+                                vencida ? 'ring-1 ring-red-500' : ''
+                              }`}
+                              title={`${t.titulo} (${t.fechaInicio || t.fechaFin} → ${t.fechaFin || t.fechaInicio}) • ${t.porcentajeAvance}%`}
+                            >
+                              <div
+                                className={`absolute inset-y-0 left-0 ${meta.fillBg} opacity-35`}
+                                style={{ width: `${t.porcentajeAvance}%` }}
+                              />
+                              <span className="relative z-10 px-2 text-[10px] font-bold truncate">
+                                {t.porcentajeAvance}% • {t.titulo}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Tareas sin fechas */}
+          {ganttData.sinFechas.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-md p-4 space-y-2.5">
+              <p className="text-xs font-bold text-slate-700">
+                Sin fechas programadas ({ganttData.sinFechas.length}) — haz clic en una tarea para agregarle fechas al cronograma:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {ganttData.sinFechas.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => openEditModal(t)}
+                    className="px-2.5 py-1.5 rounded-md bg-slate-50 hover:bg-red-50 border border-slate-200 hover:border-red-300 text-xs text-slate-700 font-medium cursor-pointer"
+                  >
+                    {t.titulo} ({t.porcentajeAvance}%)
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modal Crear / Editar Tarea */}
+      {modalOpen && (
+        <div
+          onClick={() => setModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 cursor-pointer overscroll-none"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white border border-slate-200 rounded-md w-full max-w-2xl max-h-[92vh] flex flex-col shadow-lg overflow-hidden text-xs cursor-default [contain:layout_paint]"
+          >
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {editingTarea ? 'Detalle de Tarea' : 'Nueva Tarea en Backlog'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Se sincroniza automáticamente con Tablero, Lista y Cronograma
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="overflow-y-auto overscroll-contain p-6 space-y-4">
+              {!editingTarea && !activeProyecto && (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Proyecto *</label>
+                  <select
+                    required
+                    value={proyectoId}
+                    onChange={(e) => {
+                      setProyectoId(e.target.value);
+                      setSedeId('');
+                    }}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none"
+                  >
+                    {proyectos
+                      .filter((p) => p.activo)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nombre}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Título de la tarea *</label>
+                <input
+                  type="text"
+                  required
+                  readOnly={!canEdit}
+                  value={titulo}
+                  onChange={(e) => setTitulo(e.target.value)}
+                  placeholder="Ej. Gestionar permiso de acceso a sede principal"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Estado</label>
+                  <select
+                    disabled={!canEdit}
+                    value={estado}
+                    onChange={(e) => {
+                      const next = e.target.value as EstadoTarea;
+                      setEstado(next);
+                      if (next === 'Completado' && porcentajeAvance < 100) {
+                        setPorcentajeAvance(100);
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                  >
+                    {ESTADOS_TAREA.map((est) => (
+                      <option key={est} value={est}>
+                        {COL_META[est].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Prioridad</label>
+                  <select
+                    disabled={!canEdit}
+                    value={prioridad}
+                    onChange={(e) => setPrioridad(e.target.value as PrioridadTarea)}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                  >
+                    {PRIORIDADES_TAREA.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Responsable</label>
+                  <select
+                    disabled={!canEdit}
+                    value={responsableUsuario}
+                    onChange={(e) => setResponsableUsuario(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                  >
+                    <option value="">Sin asignar</option>
+                    {usuarios.map((u) => (
+                      <option key={u.usuario} value={u.usuario}>
+                        {u.nombre} ({u.usuario})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Porcentaje de avance */}
+              <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="font-bold text-slate-700">Porcentaje de avance</label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      disabled={!canEdit}
+                      value={porcentajeAvance}
+                      onChange={(e) =>
+                        setPorcentajeAvance(
+                          Math.max(0, Math.min(100, Number(e.target.value) || 0))
+                        )
+                      }
+                      className="w-16 px-2 py-1 bg-white border border-slate-300 rounded-md font-mono font-bold text-right text-slate-900 outline-none focus:border-red-600"
+                    />
+                    <span className="font-bold text-slate-600">%</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  disabled={!canEdit}
+                  value={porcentajeAvance}
+                  onChange={(e) => setPorcentajeAvance(Number(e.target.value))}
+                  className="w-full accent-red-600 cursor-pointer"
+                />
+              </div>
+
+              {/* Fechas para el Cronograma + Área */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Fecha de inicio</label>
+                  <input
+                    type="date"
+                    readOnly={!canEdit}
+                    value={fechaInicio}
+                    onChange={(e) => setFechaInicio(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Fecha fin</label>
+                  <input
+                    type="date"
+                    readOnly={!canEdit}
+                    min={fechaInicio || undefined}
+                    value={fechaFin}
+                    onChange={(e) => setFechaFin(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Área / Etiqueta</label>
+                  <input
+                    type="text"
+                    readOnly={!canEdit}
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                    placeholder="Ej. Operaciones, Cliente..."
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                  />
+                </div>
+              </div>
+
+              {/* Circuito vinculado (opcional) */}
+              <div className="space-y-1.5">
+                <label className="block font-bold text-slate-700">
+                  Circuito vinculado (opcional)
+                </label>
+                {canEdit && sedes.length > 0 && (
+                  <input
+                    type="text"
+                    value={sedeSearch}
+                    onChange={(e) => setSedeSearch(e.target.value)}
+                    placeholder="Filtrar circuito o sede..."
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:bg-white focus:border-red-600 outline-none"
+                  />
+                )}
+                <select
+                  disabled={!canEdit}
+                  value={sedeId}
+                  onChange={(e) => setSedeId(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                >
+                  <option value="">Tarea general del proyecto (sin circuito)</option>
+                  {sedesParaModal.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.circuito || s.id} — {s.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Descripción / Notas</label>
+                <textarea
+                  rows={3}
+                  readOnly={!canEdit}
+                  value={descripcion}
+                  onChange={(e) => setDescripcion(e.target.value)}
+                  placeholder="Detalles, dependencias, próximos pasos..."
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none resize-none read-only:bg-slate-100"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
+                {editingTarea && canDelete ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (window.confirm(`¿Eliminar la tarea "${editingTarea.titulo}"?`)) {
+                        await onDelete(editingTarea.id);
+                        setModalOpen(false);
+                      }
+                    }}
+                    className="px-3 py-2 rounded-md text-red-600 hover:bg-red-50 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Eliminar</span>
+                  </button>
+                ) : (
+                  <div />
+                )}
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    disabled={isSaving}
+                    className="px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+                  >
+                    Cerrar
+                  </button>
+                  {canEdit && (
+                    <button
+                      type="submit"
+                      disabled={isSaving}
+                      className="px-5 py-2 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>
+                        {isSaving
+                          ? 'Guardando...'
+                          : editingTarea
+                          ? 'Guardar Cambios'
+                          : 'Crear Tarea'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
