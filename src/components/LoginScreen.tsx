@@ -67,30 +67,30 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
   return (
     <div className="min-h-screen w-full bg-white flex flex-col lg:flex-row font-sans selection:bg-[#ff3600] selection:text-white">
-      {/* Panel Izquierdo: Bienvenida ON Empresas (#1c2227) */}
-      <section className="bg-[#1c2227] flex-1 flex flex-col justify-between p-8 sm:p-14 lg:min-h-screen">
-        {/* Marca */}
-        <div className="h-[81px] flex items-center">
-          <p className="font-semibold text-[24px] leading-[1.5] tracking-[2.88px] text-[#ff2929] uppercase">
+      {/* Panel Izquierdo: Bienvenida ON Empresas (66% en escritorio) */}
+      <section className="relative bg-[#1c2227] w-full lg:w-[66%] flex flex-col justify-center px-8 py-12 sm:px-14 lg:pl-24 xl:pl-32 lg:pr-16 lg:min-h-screen">
+        {/* Marca arriba */}
+        <div className="lg:absolute lg:top-12 lg:left-24 xl:left-32 mb-10 lg:mb-0">
+          <p className="font-semibold text-[24px] xl:text-[28px] leading-[1.5] tracking-[3px] text-[#ff2929] uppercase">
             ON EMPRESAS
           </p>
         </div>
 
-        {/* Mensaje de bienvenida */}
-        <div className="flex flex-col gap-[28px] items-start my-10 lg:my-0 max-w-[775px]">
-          <div className="bg-[#3a3f47] px-[12px] py-[7px] rounded-full">
-            <p className="font-semibold text-[11px] leading-[1.5] tracking-[0.88px] text-white uppercase whitespace-nowrap">
+        {/* Mensaje de bienvenida — centrado verticalmente en lo alto */}
+        <div className="flex flex-col gap-[30px] items-start my-6 lg:my-0 max-w-[820px]">
+          <div className="bg-[#3a3f47] px-[14px] py-[8px] rounded-full">
+            <p className="font-semibold text-[11px] xl:text-[12px] leading-[1.5] tracking-[0.96px] text-white uppercase whitespace-nowrap">
               QUÉ BUENO TENERTE AQUÍ
             </p>
           </div>
 
-          <h1 className="flex flex-col font-medium text-[40px] sm:text-[56px] leading-[1.15] tracking-[-2.24px]">
+          <h1 className="flex flex-col font-medium text-[44px] sm:text-[60px] xl:text-[72px] leading-[1.12] tracking-[-2.4px]">
             <span className="text-white">Tu espacio.</span>
             <span className="text-white">Tu ritmo.</span>
             <span className="text-[#ff3600]">Tu próximo paso.</span>
           </h1>
 
-          <p className="font-normal text-[17px] sm:text-[18px] leading-[1.5] text-[#d7dadf]">
+          <p className="font-normal text-[18px] sm:text-[20px] xl:text-[22px] leading-[1.5] text-[#d7dadf]">
             Inicia sesión y continúa justo
             <br />
             donde lo dejaste.
@@ -98,13 +98,13 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         </div>
 
         {/* Separador inferior */}
-        <div className="w-full">
+        <div className="w-full mt-12 lg:mt-0 lg:absolute lg:bottom-12 lg:left-24 xl:left-32 lg:right-16 lg:w-auto">
           <div className="bg-[#535961] h-px w-full" />
         </div>
       </section>
 
-      {/* Panel Derecho: Acceso a tu cuenta (blanco, 553px en escritorio) */}
-      <section className="bg-white w-full lg:w-[553px] shrink-0 flex flex-col justify-between px-6 py-10 lg:py-[48px] lg:min-h-screen">
+      {/* Panel Derecho: Acceso a tu cuenta (blanco, 34% en escritorio) */}
+      <section className="bg-white w-full lg:w-[34%] lg:min-w-[420px] shrink-0 flex flex-col justify-between px-8 py-10 lg:py-[48px] lg:min-h-screen">
         {/* Enlace superior: Crear cuenta */}
         <div className="flex items-center justify-end gap-[8px] text-[13px] leading-[1.5] whitespace-nowrap">
           <span className="text-[#626870]">¿Aún no tienes cuenta?</span>
