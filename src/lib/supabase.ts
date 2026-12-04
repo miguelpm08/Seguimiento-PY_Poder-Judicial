@@ -41,6 +41,8 @@ interface ProyectoRow {
   codigo_proyecto?: string | null;
   jefe_proyecto?: string | null;
   gestor_proyecto?: string | null;
+  fecha_inicio?: string | null;
+  fecha_fin?: string | null;
   descripcion?: string | null;
   activo?: boolean | null;
   campos_personalizados?: unknown;
@@ -98,6 +100,8 @@ export function normalizeProyectoRow(row: ProyectoRow): ProyectoItem {
     codigoProyecto: row.codigo_proyecto || '',
     jefeProyecto: row.jefe_proyecto || '',
     gestorProyecto: row.gestor_proyecto || '',
+    fechaInicio: row.fecha_inicio || '',
+    fechaFin: row.fecha_fin || '',
     descripcion: row.descripcion || '',
     activo: row.activo !== false,
     camposPersonalizados: sanitizeCamposPersonalizados(row.campos_personalizados),
@@ -129,6 +133,8 @@ export interface ProyectoInput {
   codigoProyecto?: string;
   jefeProyecto?: string;
   gestorProyecto?: string;
+  fechaInicio?: string;
+  fechaFin?: string;
   descripcion?: string;
   activo?: boolean;
   camposPersonalizados?: CampoPersonalizado[];
@@ -159,6 +165,8 @@ export async function createProyectoInSupabase(
     codigo_proyecto: fields.codigoProyecto?.trim() || null,
     jefe_proyecto: fields.jefeProyecto?.trim() || null,
     gestor_proyecto: fields.gestorProyecto?.trim() || null,
+    fecha_inicio: fields.fechaInicio?.trim() || null,
+    fecha_fin: fields.fechaFin?.trim() || null,
     descripcion: fields.descripcion?.trim() || null,
     activo: fields.activo !== false,
     campos_personalizados: sanitizeCamposPersonalizados(fields.camposPersonalizados ?? []),
@@ -195,6 +203,8 @@ export async function updateProyectoInSupabase(
   if (fields.codigoProyecto !== undefined) body.codigo_proyecto = fields.codigoProyecto.trim() || null;
   if (fields.jefeProyecto !== undefined) body.jefe_proyecto = fields.jefeProyecto.trim() || null;
   if (fields.gestorProyecto !== undefined) body.gestor_proyecto = fields.gestorProyecto.trim() || null;
+  if (fields.fechaInicio !== undefined) body.fecha_inicio = fields.fechaInicio.trim() || null;
+  if (fields.fechaFin !== undefined) body.fecha_fin = fields.fechaFin.trim() || null;
   if (fields.descripcion !== undefined) body.descripcion = fields.descripcion.trim() || null;
   if (fields.activo !== undefined) body.activo = Boolean(fields.activo);
   if (fields.camposPersonalizados !== undefined) {

@@ -779,7 +779,10 @@ export default function Home() {
               sedes={sedes}
               proyectos={proyectos}
               activeProyecto={activeProyecto}
+              tareas={tareas}
+              atenciones={atenciones}
               onSelectSede={handleOpenSedeSubScreen}
+              onNavigateTab={setActiveTab}
             />
           )}
         </main>

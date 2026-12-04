@@ -39,6 +39,8 @@ interface FormProyecto {
   codigoProyecto: string;
   jefeProyecto: string;
   gestorProyecto: string;
+  fechaInicio: string;
+  fechaFin: string;
   descripcion: string;
   activo: boolean;
   camposPersonalizados: CampoPersonalizado[];
@@ -50,6 +52,8 @@ const EMPTY_FORM: FormProyecto = {
   codigoProyecto: '',
   jefeProyecto: '',
   gestorProyecto: '',
+  fechaInicio: '',
+  fechaFin: '',
   descripcion: '',
   activo: true,
   camposPersonalizados: [],
@@ -101,6 +105,8 @@ export default function ConfiguracionPage({
       codigoProyecto: p.codigoProyecto || '',
       jefeProyecto: p.jefeProyecto || '',
       gestorProyecto: p.gestorProyecto || '',
+      fechaInicio: p.fechaInicio || '',
+      fechaFin: p.fechaFin || '',
       descripcion: p.descripcion || '',
       activo: p.activo,
       camposPersonalizados: p.camposPersonalizados.map((c) => ({
@@ -431,6 +437,31 @@ export default function ConfiguracionPage({
                   value={form.gestorProyecto}
                   onChange={(e) => setForm({ ...form, gestorProyecto: e.target.value })}
                   placeholder="Nombre del Gestor de Proyecto"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Fecha de inicio del proyecto
+                </label>
+                <input
+                  type="date"
+                  value={form.fechaInicio}
+                  onChange={(e) => setForm({ ...form, fechaInicio: e.target.value })}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Fecha fin del proyecto
+                </label>
+                <input
+                  type="date"
+                  min={form.fechaInicio || undefined}
+                  value={form.fechaFin}
+                  onChange={(e) => setForm({ ...form, fechaFin: e.target.value })}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none"
                 />
               </div>

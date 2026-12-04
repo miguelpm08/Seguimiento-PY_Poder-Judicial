@@ -16,6 +16,8 @@ export interface ProyectoItem {
   codigoProyecto?: string;
   jefeProyecto?: string;
   gestorProyecto?: string;
+  fechaInicio?: string; // YYYY-MM-DD
+  fechaFin?: string; // YYYY-MM-DD
   descripcion?: string;
   activo: boolean;
   camposPersonalizados: CampoPersonalizado[];
