@@ -437,6 +437,65 @@ export default function TableroPage({
   const isOverdue = (t: TareaItem) =>
     Boolean(t.fechaFin && t.estado !== 'Completado' && t.fechaFin < todayISO);
 
+  // Semáforo de días calendario restantes según la línea de tiempo planificada (fechaInicio -> fechaFin)
+  const getCardTimelineBadge = (t: TareaItem) => {
+    if (t.estado === 'Completado') {
+      return {
+        label: 'Completada',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        cardAccent: 'border-l-3 border-l-emerald-500 border-slate-200',
+      };
+    }
+    if (!t.fechaFin) return null;
+
+    const today = parseISODate(todayISO);
+    const end = parseISODate(t.fechaFin);
+    const diasRestantes = diffDays(today, end);
+
+    let label: string;
+    if (diasRestantes < 0) label = `Vencida (${Math.abs(diasRestantes)}d)`;
+    else if (diasRestantes === 0) label = 'Hoy (0d)';
+    else if (diasRestantes === 1) label = '1 día';
+    else label = `${diasRestantes} días`;
+
+    // Determinar color: verde (sobra tiempo), ámbar (mitad de lo planificado), rojo (próximo a acabar o vencida)
+    let level: 'green' | 'amber' | 'red';
+    if (diasRestantes <= 0) {
+      level = 'red';
+    } else if (t.fechaInicio) {
+      const start = parseISODate(t.fechaInicio);
+      const totalDias = Math.max(1, diffDays(start, end));
+      const pctRestante = diasRestantes / totalDias;
+      if (pctRestante <= 0.25 || diasRestantes <= 1) level = 'red';
+      else if (pctRestante <= 0.55) level = 'amber';
+      else level = 'green';
+    } else {
+      if (diasRestantes <= 2) level = 'red';
+      else if (diasRestantes <= 6) level = 'amber';
+      else level = 'green';
+    }
+
+    if (level === 'red') {
+      return {
+        label,
+        badgeClass: 'bg-red-50 text-red-700 border-red-300',
+        cardAccent: 'border-l-3 border-l-red-500 border-red-200',
+      };
+    }
+    if (level === 'amber') {
+      return {
+        label,
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
+        cardAccent: 'border-l-3 border-l-amber-500 border-amber-200',
+      };
+    }
+    return {
+      label,
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      cardAccent: 'border-l-3 border-l-emerald-500 border-emerald-200/80',
+    };
+  };
+
   return (
     <div className="w-full space-y-3">
       {/* Cabecera compacta */}
@@ -679,6 +738,7 @@ export default function TableroPage({
                     colTasks.map((t) => {
                       const vencida = isOverdue(t);
                       const proy = proyectoById.get(t.proyectoId);
+                      const timeline = getCardTimelineBadge(t);
                       return (
                         <div
                           key={t.id}
@@ -690,23 +750,34 @@ export default function TableroPage({
                           }}
                           onClick={() => openEditModal(t)}
                           className={`p-3 rounded-md bg-white border shadow-2xs hover:border-slate-400 transition-colors cursor-pointer space-y-2 ${
-                            vencida ? 'border-red-300' : 'border-slate-200'
+                            timeline ? timeline.cardAccent : 'border-slate-200'
                           } ${draggedId === t.id ? 'opacity-50' : ''}`}
                         >
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className={`px-1.5 py-0.5 rounded-sm text-[10px] font-bold border ${PRIORIDAD_BADGE[t.prioridad]}`}
-                            >
-                              {t.prioridad}
-                            </span>
-                            {!activeProyecto && proy && (
-                              <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 truncate max-w-[120px]">
-                                {proy.nombre}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                              <span
+                                className={`px-1.5 py-0.5 rounded-sm text-[10px] font-bold border ${PRIORIDAD_BADGE[t.prioridad]}`}
+                              >
+                                {t.prioridad}
                               </span>
-                            )}
-                            {t.area && (
-                              <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-slate-50 text-slate-500 border border-slate-200 truncate max-w-[100px]">
-                                {t.area}
+                              {!activeProyecto && proy && (
+                                <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 truncate max-w-[110px]">
+                                  {proy.nombre}
+                                </span>
+                              )}
+                              {t.area && (
+                                <span className="px-1.5 py-0.5 rounded-sm text-[10px] font-medium bg-slate-50 text-slate-500 border border-slate-200 truncate max-w-[90px]">
+                                  {t.area}
+                                </span>
+                              )}
+                            </div>
+
+                            {timeline && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded-sm text-[10px] font-bold border whitespace-nowrap shrink-0 tabular-nums ${timeline.badgeClass}`}
+                                title="Días calendario pendientes según lo planificado"
+                              >
+                                {timeline.label}
                               </span>
                             )}
                           </div>
