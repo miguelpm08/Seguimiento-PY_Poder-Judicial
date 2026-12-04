@@ -701,18 +701,18 @@ export default function TableroPage({
                   e.preventDefault();
                   handleDropOnColumn(col);
                 }}
-                className={`rounded-md border bg-slate-100/70 flex flex-col min-h-[420px] transition-colors ${
-                  isOver ? 'border-red-500 ring-2 ring-red-200 bg-red-50/30' : 'border-slate-200'
+                className={`rounded-md border flex flex-col min-h-[420px] transition-colors shadow-xs ${
+                  isOver
+                    ? 'border-red-500 ring-2 ring-red-200 bg-red-50/40'
+                    : 'border-slate-300 bg-slate-200/75'
                 }`}
               >
-                {/* Cabecera de columna */}
-                <div
-                  className={`px-3.5 py-2.5 border-b rounded-t-md flex items-center justify-between ${meta.headerBg}`}
-                >
+                {/* Cabecera neutra unificada para las 4 columnas */}
+                <div className="px-3.5 py-2.5 border-b border-slate-700 bg-[#1e222d] text-white rounded-t-md flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className={`w-2 h-2 rounded-full ${meta.dotColor}`}></span>
                     <span className="text-xs font-bold uppercase tracking-wider">{meta.label}</span>
-                    <span className="px-1.5 py-0.5 rounded-sm bg-white/80 text-[10px] font-bold">
+                    <span className="px-1.5 py-0.5 rounded-sm bg-slate-700/90 text-slate-100 text-[10px] font-bold">
                       {colTasks.length}
                     </span>
                   </div>
@@ -720,7 +720,7 @@ export default function TableroPage({
                     <button
                       type="button"
                       onClick={() => openNewModal(col)}
-                      className="p-1 rounded-sm hover:bg-white/70 cursor-pointer"
+                      className="p-1 rounded-sm text-slate-300 hover:text-white hover:bg-slate-700/80 cursor-pointer"
                       title={`Agregar tarea en ${meta.label}`}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -731,7 +731,7 @@ export default function TableroPage({
                 {/* Tarjetas */}
                 <div className="p-2.5 space-y-2.5 flex-1">
                   {colTasks.length === 0 ? (
-                    <div className="py-10 text-center text-[11px] text-slate-400">
+                    <div className="py-10 text-center text-[11px] text-slate-500 font-medium">
                       Sin tareas en esta columna
                     </div>
                   ) : (
@@ -749,8 +749,8 @@ export default function TableroPage({
                             setDragOverCol(null);
                           }}
                           onClick={() => openEditModal(t)}
-                          className={`p-3 rounded-md bg-white border shadow-2xs hover:border-slate-400 transition-colors cursor-pointer space-y-2 ${
-                            timeline ? timeline.cardAccent : 'border-slate-200'
+                          className={`p-3 rounded-md bg-white border shadow-sm hover:border-slate-400 transition-colors cursor-pointer space-y-2 ${
+                            timeline ? timeline.cardAccent : 'border-slate-300/80'
                           } ${draggedId === t.id ? 'opacity-50' : ''}`}
                         >
                           <div className="flex items-start justify-between gap-2">
