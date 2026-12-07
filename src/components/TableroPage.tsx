@@ -4,10 +4,14 @@ import React, { useState, useMemo, useDeferredValue, useEffect } from 'react';
 import {
   ESTADOS_TAREA,
   EstadoTarea,
+  NotaTarea,
   PRIORIDADES_TAREA,
   PrioridadTarea,
   TareaItem,
   UsuarioAsignable,
+  notasToPlainText,
+  parseNotasTarea,
+  serializeNotasTarea,
 } from '@/types/tarea';
 import { SedeItem } from '@/types/sede';
 import { ProyectoItem } from '@/types/proyecto';
@@ -27,6 +31,8 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Send,
+  MessageSquare,
 } from 'lucide-react';
 
 type ViewMode = 'tablero' | 'lista' | 'cronograma';
@@ -48,6 +54,7 @@ interface TableroPageProps {
   activeProyecto: ProyectoItem | null;
   usuarios: UsuarioAsignable[];
   currentUsername: string;
+  currentUserNombre: string;
   canEdit: boolean;
   canDelete: boolean;
   onRetry: () => void;
@@ -156,6 +163,7 @@ export default function TableroPage({
   activeProyecto,
   usuarios,
   currentUsername,
+  currentUserNombre,
   canEdit,
   canDelete,
   onRetry,
@@ -179,7 +187,9 @@ export default function TableroPage({
   const [editingTarea, setEditingTarea] = useState<TareaItem | null>(null);
   const [proyectoId, setProyectoId] = useState('');
   const [titulo, setTitulo] = useState('');
-  const [descripcion, setDescripcion] = useState('');
+  const [notas, setNotas] = useState<NotaTarea[]>([]);
+  const [nuevaNota, setNuevaNota] = useState('');
+  const [isAddingNota, setIsAddingNota] = useState(false);
   const [estado, setEstado] = useState<EstadoTarea>('Backlog');
   const [prioridad, setPrioridad] = useState<PrioridadTarea>('Media');
   const [porcentajeAvance, setPorcentajeAvance] = useState<number>(0);
@@ -215,7 +225,7 @@ export default function TableroPage({
         !term ||
         [
           t.titulo,
-          t.descripcion,
+          notasToPlainText(t.descripcion),
           t.circuito,
           t.sedeNombre,
           t.responsableNombre,
@@ -267,7 +277,8 @@ export default function TableroPage({
     setEditingTarea(null);
     setProyectoId(activeProyecto?.id || activos[0]?.id || '');
     setTitulo('');
-    setDescripcion('');
+    setNotas([]);
+    setNuevaNota('');
     setEstado(defaultEstado);
     setPrioridad('Media');
     setPorcentajeAvance(defaultEstado === 'Completado' ? 100 : 0);
@@ -281,10 +292,16 @@ export default function TableroPage({
   };
 
   const openEditModal = (t: TareaItem) => {
+    const autorFallback =
+      usuarios.find((u) => u.usuario === (t.updatedBy || t.creadoPor))?.nombre ||
+      t.updatedBy ||
+      t.creadoPor ||
+      'Usuario';
     setEditingTarea(t);
     setProyectoId(t.proyectoId);
     setTitulo(t.titulo);
-    setDescripcion(t.descripcion || '');
+    setNotas(parseNotasTarea(t.descripcion, autorFallback, t.updatedAt || t.createdAt));
+    setNuevaNota('');
     setEstado(t.estado);
     setPrioridad(t.prioridad);
     setPorcentajeAvance(t.porcentajeAvance);
@@ -297,6 +314,60 @@ export default function TableroPage({
     setModalOpen(true);
   };
 
+  const buildNota = (texto: string): NotaTarea => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    autor: currentUserNombre || currentUsername,
+    usuario: currentUsername,
+    fecha: new Date().toISOString(),
+    texto: texto.trim(),
+  });
+
+  const handleAddNota = async () => {
+    const texto = nuevaNota.trim();
+    if (!texto || !canEdit) return;
+    const item = buildNota(texto);
+    const nextNotas = [...notas, item];
+    setNotas(nextNotas);
+    setNuevaNota('');
+
+    // Si la tarea ya existe, guardamos la nota de inmediato en Supabase
+    if (editingTarea) {
+      setIsAddingNota(true);
+      try {
+        await onUpdate(editingTarea.id, { descripcion: serializeNotasTarea(nextNotas) });
+      } catch {
+        setNotas(notas);
+        setNuevaNota(texto);
+      } finally {
+        setIsAddingNota(false);
+      }
+    }
+  };
+
+  const handleDeleteNota = async (notaId: string) => {
+    const nextNotas = notas.filter((n) => n.id !== notaId);
+    setNotas(nextNotas);
+    if (editingTarea) {
+      try {
+        await onUpdate(editingTarea.id, { descripcion: serializeNotasTarea(nextNotas) });
+      } catch {
+        setNotas(notas);
+      }
+    }
+  };
+
+  const formatNotaFecha = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString('es-PE', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!titulo.trim()) return;
@@ -304,13 +375,15 @@ export default function TableroPage({
 
     const userObj = usuarios.find((u) => u.usuario === responsableUsuario);
     const sedeObj = sedeId ? sedes.find((s) => s.id === sedeId) : undefined;
+    const finalNotas = nuevaNota.trim() ? [...notas, buildNota(nuevaNota)] : notas;
+    const serializedDescripcion = serializeNotasTarea(finalNotas);
 
     setIsSaving(true);
     try {
       if (editingTarea) {
         await onUpdate(editingTarea.id, {
           titulo: titulo.trim(),
-          descripcion: descripcion.trim(),
+          descripcion: serializedDescripcion,
           estado,
           prioridad,
           porcentajeAvance,
@@ -327,7 +400,7 @@ export default function TableroPage({
         await onCreate({
           proyectoId,
           titulo: titulo.trim(),
-          descripcion: descripcion.trim(),
+          descripcion: serializedDescripcion || undefined,
           estado,
           prioridad,
           porcentajeAvance,
@@ -874,9 +947,9 @@ export default function TableroPage({
                       >
                         <td className="py-2.5 px-3">
                           <p className="font-semibold text-slate-900">{t.titulo}</p>
-                          {(t.area || t.descripcion) && (
+                          {(t.area || notasToPlainText(t.descripcion)) && (
                             <p className="text-[11px] text-slate-500 truncate max-w-[320px]">
-                              {[t.area, t.descripcion].filter(Boolean).join(' • ')}
+                              {[t.area, notasToPlainText(t.descripcion)].filter(Boolean).join(' • ')}
                             </p>
                           )}
                         </td>
@@ -1384,23 +1457,105 @@ export default function TableroPage({
                   </div>
                 </div>
 
-                {/* COLUMNA DERECHA (60%): Descripción y Notas */}
-                <div className="w-full lg:w-[60%] flex-1 min-h-0 flex flex-col p-5 bg-white">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="font-bold text-slate-800 text-xs uppercase tracking-wider">
-                      Descripción / Notas
-                    </label>
+                {/* COLUMNA DERECHA (60%): Notas separadas por recuadros con autor, fecha y hora */}
+                <div className="w-full lg:w-[60%] flex-1 min-h-0 flex flex-col bg-white">
+                  <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+                    <span className="font-bold text-slate-800 text-xs uppercase tracking-wider inline-flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-red-600" />
+                      <span>Notas y Seguimiento ({notas.length})</span>
+                    </span>
                     <span className="text-[11px] text-slate-400">
-                      Acuerdos, seguimiento, dependencias y próximos pasos
+                      Autor, fecha y hora automáticos
                     </span>
                   </div>
-                  <textarea
-                    readOnly={!canEdit}
-                    value={descripcion}
-                    onChange={(e) => setDescripcion(e.target.value)}
-                    placeholder="Escribe aquí los detalles, acuerdos, avances o notas de seguimiento de esta tarea..."
-                    className="flex-1 min-h-[240px] w-full p-4 bg-slate-50/70 focus:bg-white border border-slate-300 rounded-md text-sm leading-relaxed text-slate-900 focus:border-red-600 outline-none resize-none read-only:bg-slate-100"
-                  />
+
+                  {/* Lista de recuadros de notas */}
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-3 bg-slate-50/40">
+                    {notas.length === 0 ? (
+                      <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center text-slate-400">
+                        <MessageSquare className="w-7 h-7 text-slate-300 mb-2" />
+                        <p className="text-xs font-semibold text-slate-500">
+                          Aún no hay notas registradas
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Agrega un comentario abajo y quedará guardado con tu nombre, fecha y hora.
+                        </p>
+                      </div>
+                    ) : (
+                      notas.map((nota) => {
+                        const puedeBorrarNota =
+                          canDelete || (canEdit && nota.usuario === currentUsername);
+                        return (
+                          <div
+                            key={nota.id}
+                            className="bg-white border border-slate-200 rounded-md p-3.5 shadow-2xs space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="w-6 h-6 rounded-sm bg-slate-800 text-white text-[10px] font-bold inline-flex items-center justify-center shrink-0">
+                                  {nota.autor.substring(0, 1).toUpperCase()}
+                                </span>
+                                <span className="font-bold text-slate-900 text-xs truncate">
+                                  {nota.autor}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="font-mono text-[10px] text-slate-400">
+                                  {formatNotaFecha(nota.fecha)}
+                                </span>
+                                {puedeBorrarNota && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteNota(nota.id)}
+                                    className="p-1 rounded-sm text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                    title="Eliminar nota"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-xs sm:text-[13px] text-slate-800 whitespace-pre-wrap leading-relaxed">
+                              {nota.texto}
+                            </p>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Caja para agregar nueva nota */}
+                  {canEdit && (
+                    <div className="p-4 border-t border-slate-200 bg-white shrink-0 space-y-2">
+                      <textarea
+                        rows={2}
+                        value={nuevaNota}
+                        onChange={(e) => setNuevaNota(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddNota();
+                          }
+                        }}
+                        placeholder="Escribe una nueva nota o actualización... (Ctrl + Enter para agregar)"
+                        className="w-full p-3 bg-slate-50 focus:bg-white border border-slate-300 rounded-md text-xs sm:text-sm text-slate-900 focus:border-red-600 outline-none resize-none"
+                      />
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-slate-400">
+                          Publicando como <strong className="text-slate-600">{currentUserNombre}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleAddNota}
+                          disabled={isAddingNota || !nuevaNota.trim()}
+                          className="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>{isAddingNota ? 'Guardando...' : 'Agregar nota'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

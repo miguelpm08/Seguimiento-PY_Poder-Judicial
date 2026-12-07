@@ -742,6 +742,7 @@ export default function Home() {
               activeProyecto={activeProyecto}
               usuarios={usuariosAsignables}
               currentUsername={user.usuario}
+              currentUserNombre={user.nombre}
               canEdit={puedeEditar(user.rol)}
               canDelete={puedeCrear(user.rol)}
               onRetry={() => loadTareas(selectedProyectoId)}
