@@ -1159,15 +1159,15 @@ export default function TableroPage({
         </div>
       )}
 
-      {/* Modal Crear / Editar Tarea */}
+      {/* Modal Crear / Editar Tarea (2 columnas: 40% datos / 60% notas y descripción) */}
       {modalOpen && (
         <div
           onClick={() => setModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 cursor-pointer overscroll-none"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 cursor-pointer overscroll-none"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border border-slate-200 rounded-md w-full max-w-2xl max-h-[92vh] flex flex-col shadow-lg overflow-hidden text-xs cursor-default [contain:layout_paint]"
+            className="bg-white border border-slate-200 rounded-xl w-[min(92vw,1180px)] h-[min(86vh,780px)] max-md:w-[96vw] max-md:h-[92vh] flex flex-col shadow-lg overflow-hidden text-xs cursor-default [contain:layout_paint]"
           >
             <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
               <div>
@@ -1187,211 +1187,225 @@ export default function TableroPage({
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="overflow-y-auto overscroll-contain p-6 space-y-4">
-              {!editingTarea && !activeProyecto && (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Proyecto *</label>
-                  <select
-                    required
-                    value={proyectoId}
-                    onChange={(e) => {
-                      setProyectoId(e.target.value);
-                      setSedeId('');
-                    }}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none"
-                  >
-                    {proyectos
-                      .filter((p) => p.activo)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.nombre}
+            <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
+              <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+                {/* COLUMNA IZQUIERDA (40%): Datos y selectores */}
+                <div className="w-full lg:w-[40%] lg:shrink-0 lg:border-r border-slate-200 overflow-y-auto overscroll-contain p-5 space-y-3.5 bg-slate-50/40">
+                  {!editingTarea && !activeProyecto && (
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Proyecto *</label>
+                      <select
+                        required
+                        value={proyectoId}
+                        onChange={(e) => {
+                          setProyectoId(e.target.value);
+                          setSedeId('');
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none"
+                      >
+                        {proyectos
+                          .filter((p) => p.activo)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.nombre}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Título de la tarea *</label>
+                    <input
+                      type="text"
+                      required
+                      readOnly={!canEdit}
+                      value={titulo}
+                      onChange={(e) => setTitulo(e.target.value)}
+                      placeholder="Ej. Gestionar permiso de acceso a sede principal"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Estado</label>
+                      <select
+                        disabled={!canEdit}
+                        value={estado}
+                        onChange={(e) => {
+                          const next = e.target.value as EstadoTarea;
+                          setEstado(next);
+                          if (next === 'Completado' && porcentajeAvance < 100) {
+                            setPorcentajeAvance(100);
+                          }
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                      >
+                        {ESTADOS_TAREA.map((est) => (
+                          <option key={est} value={est}>
+                            {COL_META[est].label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Prioridad</label>
+                      <select
+                        disabled={!canEdit}
+                        value={prioridad}
+                        onChange={(e) => setPrioridad(e.target.value as PrioridadTarea)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                      >
+                        {PRIORIDADES_TAREA.map((p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Responsable</label>
+                    <select
+                      disabled={!canEdit}
+                      value={responsableUsuario}
+                      onChange={(e) => setResponsableUsuario(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                    >
+                      <option value="">Sin asignar</option>
+                      {usuarios.map((u) => (
+                        <option key={u.usuario} value={u.usuario}>
+                          {u.nombre} ({u.usuario})
                         </option>
                       ))}
-                  </select>
-                </div>
-              )}
+                    </select>
+                  </div>
 
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Título de la tarea *</label>
-                <input
-                  type="text"
-                  required
-                  readOnly={!canEdit}
-                  value={titulo}
-                  onChange={(e) => setTitulo(e.target.value)}
-                  placeholder="Ej. Gestionar permiso de acceso a sede principal"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Estado</label>
-                  <select
-                    disabled={!canEdit}
-                    value={estado}
-                    onChange={(e) => {
-                      const next = e.target.value as EstadoTarea;
-                      setEstado(next);
-                      if (next === 'Completado' && porcentajeAvance < 100) {
-                        setPorcentajeAvance(100);
-                      }
-                    }}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
-                  >
-                    {ESTADOS_TAREA.map((est) => (
-                      <option key={est} value={est}>
-                        {COL_META[est].label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Prioridad</label>
-                  <select
-                    disabled={!canEdit}
-                    value={prioridad}
-                    onChange={(e) => setPrioridad(e.target.value as PrioridadTarea)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-semibold text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
-                  >
-                    {PRIORIDADES_TAREA.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Responsable</label>
-                  <select
-                    disabled={!canEdit}
-                    value={responsableUsuario}
-                    onChange={(e) => setResponsableUsuario(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
-                  >
-                    <option value="">Sin asignar</option>
-                    {usuarios.map((u) => (
-                      <option key={u.usuario} value={u.usuario}>
-                        {u.nombre} ({u.usuario})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Porcentaje de avance */}
-              <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="font-bold text-slate-700">Porcentaje de avance</label>
-                  <div className="flex items-center gap-1.5">
+                  {/* Porcentaje de avance */}
+                  <div className="p-3 rounded-md bg-white border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-slate-700">Porcentaje de avance</label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          disabled={!canEdit}
+                          value={porcentajeAvance}
+                          onChange={(e) =>
+                            setPorcentajeAvance(
+                              Math.max(0, Math.min(100, Number(e.target.value) || 0))
+                            )
+                          }
+                          className="w-16 px-2 py-1 bg-white border border-slate-300 rounded-md font-mono font-bold text-right text-slate-900 outline-none focus:border-red-600"
+                        />
+                        <span className="font-bold text-slate-600">%</span>
+                      </div>
+                    </div>
                     <input
-                      type="number"
+                      type="range"
                       min={0}
                       max={100}
+                      step={5}
                       disabled={!canEdit}
                       value={porcentajeAvance}
-                      onChange={(e) =>
-                        setPorcentajeAvance(
-                          Math.max(0, Math.min(100, Number(e.target.value) || 0))
-                        )
-                      }
-                      className="w-16 px-2 py-1 bg-white border border-slate-300 rounded-md font-mono font-bold text-right text-slate-900 outline-none focus:border-red-600"
+                      onChange={(e) => setPorcentajeAvance(Number(e.target.value))}
+                      className="w-full accent-red-600 cursor-pointer"
                     />
-                    <span className="font-bold text-slate-600">%</span>
+                  </div>
+
+                  {/* Fechas para el Cronograma */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Fecha de inicio</label>
+                      <input
+                        type="date"
+                        readOnly={!canEdit}
+                        value={fechaInicio}
+                        onChange={(e) => setFechaInicio(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Fecha fin</label>
+                      <input
+                        type="date"
+                        readOnly={!canEdit}
+                        min={fechaInicio || undefined}
+                        value={fechaFin}
+                        onChange={(e) => setFechaFin(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Área / Etiqueta</label>
+                    <input
+                      type="text"
+                      readOnly={!canEdit}
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      placeholder="Ej. Operaciones, Cliente..."
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                    />
+                  </div>
+
+                  {/* Circuito vinculado (opcional) */}
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-slate-700">
+                      Circuito vinculado (opcional)
+                    </label>
+                    {canEdit && sedes.length > 0 && (
+                      <input
+                        type="text"
+                        value={sedeSearch}
+                        onChange={(e) => setSedeSearch(e.target.value)}
+                        placeholder="Filtrar circuito o sede..."
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none"
+                      />
+                    )}
+                    <select
+                      disabled={!canEdit}
+                      value={sedeId}
+                      onChange={(e) => setSedeId(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
+                    >
+                      <option value="">Tarea general del proyecto (sin circuito)</option>
+                      {sedesParaModal.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.circuito || s.id} — {s.title}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  disabled={!canEdit}
-                  value={porcentajeAvance}
-                  onChange={(e) => setPorcentajeAvance(Number(e.target.value))}
-                  className="w-full accent-red-600 cursor-pointer"
-                />
-              </div>
 
-              {/* Fechas para el Cronograma + Área */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Fecha de inicio</label>
-                  <input
-                    type="date"
+                {/* COLUMNA DERECHA (60%): Descripción y Notas */}
+                <div className="w-full lg:w-[60%] flex-1 min-h-0 flex flex-col p-5 bg-white">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="font-bold text-slate-800 text-xs uppercase tracking-wider">
+                      Descripción / Notas
+                    </label>
+                    <span className="text-[11px] text-slate-400">
+                      Acuerdos, seguimiento, dependencias y próximos pasos
+                    </span>
+                  </div>
+                  <textarea
                     readOnly={!canEdit}
-                    value={fechaInicio}
-                    onChange={(e) => setFechaInicio(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Fecha fin</label>
-                  <input
-                    type="date"
-                    readOnly={!canEdit}
-                    min={fechaInicio || undefined}
-                    value={fechaFin}
-                    onChange={(e) => setFechaFin(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Área / Etiqueta</label>
-                  <input
-                    type="text"
-                    readOnly={!canEdit}
-                    value={area}
-                    onChange={(e) => setArea(e.target.value)}
-                    placeholder="Ej. Operaciones, Cliente..."
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none read-only:bg-slate-100"
+                    value={descripcion}
+                    onChange={(e) => setDescripcion(e.target.value)}
+                    placeholder="Escribe aquí los detalles, acuerdos, avances o notas de seguimiento de esta tarea..."
+                    className="flex-1 min-h-[240px] w-full p-4 bg-slate-50/70 focus:bg-white border border-slate-300 rounded-md text-sm leading-relaxed text-slate-900 focus:border-red-600 outline-none resize-none read-only:bg-slate-100"
                   />
                 </div>
               </div>
 
-              {/* Circuito vinculado (opcional) */}
-              <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700">
-                  Circuito vinculado (opcional)
-                </label>
-                {canEdit && sedes.length > 0 && (
-                  <input
-                    type="text"
-                    value={sedeSearch}
-                    onChange={(e) => setSedeSearch(e.target.value)}
-                    placeholder="Filtrar circuito o sede..."
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-md text-slate-900 focus:bg-white focus:border-red-600 outline-none"
-                  />
-                )}
-                <select
-                  disabled={!canEdit}
-                  value={sedeId}
-                  onChange={(e) => setSedeId(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none disabled:bg-slate-100"
-                >
-                  <option value="">Tarea general del proyecto (sin circuito)</option>
-                  {sedesParaModal.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.circuito || s.id} — {s.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Descripción / Notas</label>
-                <textarea
-                  rows={3}
-                  readOnly={!canEdit}
-                  value={descripcion}
-                  onChange={(e) => setDescripcion(e.target.value)}
-                  placeholder="Detalles, dependencias, próximos pasos..."
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none resize-none read-only:bg-slate-100"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
+              {/* Barra inferior fija */}
+              <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
                 {editingTarea && canDelete ? (
                   <button
                     type="button"
