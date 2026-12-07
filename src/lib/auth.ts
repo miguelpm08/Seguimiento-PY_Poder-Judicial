@@ -50,7 +50,15 @@ function leerTokenSesion(token: string | undefined): UsuarioSesion | null {
     const sesion = JSON.parse(Buffer.from(data, 'base64url').toString()) as SesionFirmada;
     if (typeof sesion.exp !== 'number' || sesion.exp < Date.now()) return null;
     if (!ROLES_VALIDOS.includes(sesion.rol)) return null;
-    return { usuario: sesion.usuario, nombre: sesion.nombre, rol: sesion.rol };
+    const proyectosPermitidos = Array.isArray(sesion.proyectosPermitidos)
+      ? sesion.proyectosPermitidos.filter((id): id is string => typeof id === 'string')
+      : null;
+    return {
+      usuario: sesion.usuario,
+      nombre: sesion.nombre,
+      rol: sesion.rol,
+      proyectosPermitidos: sesion.rol === 'admin' ? null : proyectosPermitidos,
+    };
   } catch {
     return null;
   }
@@ -127,9 +135,22 @@ export async function autenticar(usuario: string, password: string): Promise<Res
     return { ok: false, status: 403, error: 'Su cuenta no tiene un rol asignado. Contacte al administrador.' };
   }
 
+  const rawProyectos = data?.user?.app_metadata?.proyectos;
+  const proyectosPermitidos =
+    rol === 'admin'
+      ? null
+      : Array.isArray(rawProyectos)
+      ? rawProyectos.filter((id: unknown): id is string => typeof id === 'string')
+      : null;
+
   intentosFallidos.delete(usuario);
   return {
     ok: true,
-    usuario: { usuario, nombre: data.user.app_metadata.nombre || usuario, rol },
+    usuario: {
+      usuario,
+      nombre: data.user.app_metadata.nombre || usuario,
+      rol,
+      proyectosPermitidos,
+    },
   };
 }

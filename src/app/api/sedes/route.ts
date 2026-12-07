@@ -6,7 +6,7 @@ import {
   createSedeInSupabase,
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
-import { puedeCrear, puedeEditar } from '@/types/auth';
+import { puedeCrear, puedeEditar, proyectosPermitidosDe, puedeVerProyecto } from '@/types/auth';
 
 // Única fuente de datos: Supabase. Si no responde, se informa el error; nunca se sirven datos locales.
 // Cada operación exige sesión válida y el rol adecuado: lectura (todos), edición (admin/editor), creación (admin).
@@ -27,9 +27,12 @@ export async function GET(request: NextRequest) {
   if (proyectoId && proyectoId !== 'all' && !UUID_VALIDO.test(proyectoId)) {
     return errorResponse('Identificador de proyecto no válido.', 400);
   }
+  if (proyectoId && proyectoId !== 'all' && !puedeVerProyecto(auth.usuario, proyectoId)) {
+    return errorResponse('No tiene acceso a este proyecto.', 403);
+  }
 
   try {
-    const sedes = await getSedesFromSupabase(proyectoId);
+    const sedes = await getSedesFromSupabase(proyectoId, proyectosPermitidosDe(auth.usuario));
     return NextResponse.json({ success: true, sedes, total: sedes.length });
   } catch (err) {
     console.error('Error al consultar circuitos en Supabase:', err);
@@ -64,7 +67,12 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const sede = await updateSedeInSupabase(itemId, fields, auth.usuario.usuario);
+    const sede = await updateSedeInSupabase(
+      itemId,
+      fields,
+      auth.usuario.usuario,
+      proyectosPermitidosDe(auth.usuario)
+    );
     return NextResponse.json({ success: true, sede });
   } catch (err) {
     console.error('Error al actualizar circuito en Supabase:', err);

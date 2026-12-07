@@ -33,9 +33,16 @@ interface SupabaseAuthUser {
   app_metadata?: {
     role?: string;
     nombre?: string;
+    proyectos?: unknown;
   };
   created_at?: string;
   last_sign_in_at?: string | null;
+}
+
+function sanitizeProyectosPermitidos(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  const valid = raw.filter((id): id is string => typeof id === 'string' && UUID_VALIDO.test(id));
+  return Array.from(new Set(valid));
 }
 
 function normalizeUser(u: SupabaseAuthUser) {
@@ -46,6 +53,8 @@ function normalizeUser(u: SupabaseAuthUser) {
   const rol = ROLES_VALIDOS.includes(u.app_metadata?.role as Rol)
     ? (u.app_metadata?.role as Rol)
     : null;
+  const proyectosPermitidos =
+    rol === 'admin' ? null : sanitizeProyectosPermitidos(u.app_metadata?.proyectos);
 
   return {
     id: u.id,
@@ -53,6 +62,7 @@ function normalizeUser(u: SupabaseAuthUser) {
     email,
     nombre: u.app_metadata?.nombre || usuario,
     rol,
+    proyectosPermitidos,
     createdAt: u.created_at || undefined,
     lastSignInAt: u.last_sign_in_at || undefined,
   };
@@ -104,6 +114,8 @@ export async function POST(request: NextRequest) {
   const nombre = typeof body?.nombre === 'string' ? body.nombre.trim() : '';
   const password = typeof body?.password === 'string' ? body.password : '';
   const rol = body?.rol as Rol | undefined;
+  const proyectosPermitidos =
+    rol === 'admin' ? null : sanitizeProyectosPermitidos(body?.proyectosPermitidos);
 
   if (!USUARIO_VALIDO.test(rawUsuario)) {
     return errorResponse(
@@ -133,6 +145,7 @@ export async function POST(request: NextRequest) {
         app_metadata: {
           role: rol,
           nombre,
+          proyectos: proyectosPermitidos,
         },
       }),
     });
@@ -162,6 +175,10 @@ export async function PATCH(request: NextRequest) {
   const nombre = typeof body?.nombre === 'string' ? body.nombre.trim() : undefined;
   const rol = body?.rol as Rol | undefined;
   const password = typeof body?.password === 'string' ? body.password : '';
+  const hasProyectosField = body && 'proyectosPermitidos' in body;
+  const proyectosPermitidos = hasProyectosField
+    ? sanitizeProyectosPermitidos(body.proyectosPermitidos)
+    : undefined;
 
   if (!UUID_VALIDO.test(id)) {
     return errorResponse('Identificador de usuario no válido.', 400);
@@ -191,11 +208,17 @@ export async function PATCH(request: NextRequest) {
       return errorResponse('No puedes quitarte el rol de Administrador a tu propia cuenta.', 400);
     }
 
+    const finalRol = rol || currentNormalized.rol;
     const payload: Record<string, unknown> = {
       app_metadata: {
         ...(currentUser.app_metadata || {}),
         ...(rol ? { role: rol } : {}),
         ...(nombre ? { nombre } : {}),
+        ...(finalRol === 'admin'
+          ? { proyectos: null }
+          : hasProyectosField
+          ? { proyectos: proyectosPermitidos }
+          : {}),
       },
     };
     if (password) {

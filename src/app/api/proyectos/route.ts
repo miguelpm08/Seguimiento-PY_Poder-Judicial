@@ -5,7 +5,7 @@ import {
   updateProyectoInSupabase,
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
-import { puedeCrear } from '@/types/auth';
+import { puedeCrear, proyectosPermitidosDe } from '@/types/auth';
 
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,7 +21,9 @@ export async function GET(request: NextRequest) {
     request.nextUrl.searchParams.get('incluirInactivos') === '1' && puedeCrear(auth.usuario.rol);
 
   try {
-    const proyectos = await getProyectosFromSupabase(incluirInactivos);
+    const todos = await getProyectosFromSupabase(incluirInactivos);
+    const permitidos = proyectosPermitidosDe(auth.usuario);
+    const proyectos = permitidos === null ? todos : todos.filter((p) => permitidos.includes(p.id));
     return NextResponse.json({ success: true, proyectos, total: proyectos.length });
   } catch (err) {
     console.error('Error al consultar proyectos en Supabase:', err);

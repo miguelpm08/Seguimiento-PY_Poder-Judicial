@@ -249,7 +249,11 @@ export default function ConfiguracionPage({
       </div>
 
       {subTab === 'usuarios' ? (
-        <UsuariosPanel currentUsername={currentUsername} onNotify={onNotify} />
+        <UsuariosPanel
+          proyectos={proyectos}
+          currentUsername={currentUsername}
+          onNotify={onNotify}
+        />
       ) : (
       /* Contenido en 2 columnas: Catálogo de proyectos + Editor */
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">

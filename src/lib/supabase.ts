@@ -315,10 +315,24 @@ export function normalizeSupabaseRow(row: SedeRow): SedeItem {
 // Supabase entrega como máximo 1.000 filas por consulta; se piden bloques hasta traer todos los registros
 const FILAS_POR_BLOQUE = 1000;
 
-export async function getSedesFromSupabase(proyectoId?: string): Promise<SedeItem[]> {
+function buildProyectoFilter(proyectoId?: string, allowedProyectoIds?: string[] | null): string {
+  if (proyectoId && proyectoId !== 'all') {
+    return `&proyecto_id=eq.${encodeURIComponent(proyectoId)}`;
+  }
+  if (Array.isArray(allowedProyectoIds)) {
+    if (allowedProyectoIds.length === 0) return '&proyecto_id=is.null';
+    return `&proyecto_id=in.(${allowedProyectoIds.map(encodeURIComponent).join(',')})`;
+  }
+  return '';
+}
+
+export async function getSedesFromSupabase(
+  proyectoId?: string,
+  allowedProyectoIds?: string[] | null
+): Promise<SedeItem[]> {
+  if (Array.isArray(allowedProyectoIds) && allowedProyectoIds.length === 0) return [];
   const rows: SedeRow[] = [];
-  const filtroProyecto =
-    proyectoId && proyectoId !== 'all' ? `&proyecto_id=eq.${encodeURIComponent(proyectoId)}` : '';
+  const filtroProyecto = buildProyectoFilter(proyectoId, allowedProyectoIds);
 
   for (let offset = 0; ; offset += FILAS_POR_BLOQUE) {
     const url = `${supabaseConfig().url}/rest/v1/sedes?select=*${filtroProyecto}&order=id.asc&limit=${FILAS_POR_BLOQUE}&offset=${offset}`;
@@ -340,9 +354,11 @@ export async function getSedesFromSupabase(proyectoId?: string): Promise<SedeIte
 export async function updateSedeInSupabase(
   id: string,
   fields: Partial<SedeItem>,
-  actualizadoPor: string
+  actualizadoPor: string,
+  allowedProyectoIds?: string[] | null
 ): Promise<SedeItem> {
-  const url = `${supabaseConfig().url}/rest/v1/sedes?id=eq.${encodeURIComponent(id)}`;
+  const scope = buildProyectoFilter(undefined, allowedProyectoIds);
+  const url = `${supabaseConfig().url}/rest/v1/sedes?id=eq.${encodeURIComponent(id)}${scope}`;
 
   const body: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
@@ -473,16 +489,15 @@ export function normalizeAtencionRow(row: AtencionRow): AtencionItem {
 export async function getAtencionesFromSupabase(filters?: {
   proyectoId?: string;
   sedeId?: string;
+  allowedProyectoIds?: string[] | null;
 }): Promise<AtencionItem[]> {
+  if (Array.isArray(filters?.allowedProyectoIds) && filters.allowedProyectoIds.length === 0) {
+    return [];
+  }
   const rows: AtencionRow[] = [];
-  const params: string[] = [];
-  if (filters?.proyectoId && filters.proyectoId !== 'all') {
-    params.push(`proyecto_id=eq.${encodeURIComponent(filters.proyectoId)}`);
-  }
-  if (filters?.sedeId) {
-    params.push(`sede_id=eq.${encodeURIComponent(filters.sedeId)}`);
-  }
-  const filtro = params.length > 0 ? `&${params.join('&')}` : '';
+  const filtroProyecto = buildProyectoFilter(filters?.proyectoId, filters?.allowedProyectoIds);
+  const filtroSede = filters?.sedeId ? `&sede_id=eq.${encodeURIComponent(filters.sedeId)}` : '';
+  const filtro = `${filtroProyecto}${filtroSede}`;
 
   for (let offset = 0; ; offset += FILAS_POR_BLOQUE) {
     const url = `${supabaseConfig().url}/rest/v1/atenciones?select=*${filtro}&order=fecha_programacion.desc,created_at.desc&limit=${FILAS_POR_BLOQUE}&offset=${offset}`;
@@ -554,9 +569,11 @@ export async function createAtencionInSupabase(
 export async function updateAtencionInSupabase(
   id: string,
   fields: Partial<AtencionInput>,
-  actualizadoPor: string
+  actualizadoPor: string,
+  allowedProyectoIds?: string[] | null
 ): Promise<AtencionItem> {
-  const url = `${supabaseConfig().url}/rest/v1/atenciones?id=eq.${encodeURIComponent(id)}`;
+  const scope = buildProyectoFilter(undefined, allowedProyectoIds);
+  const url = `${supabaseConfig().url}/rest/v1/atenciones?id=eq.${encodeURIComponent(id)}${scope}`;
 
   const body: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
@@ -652,10 +669,13 @@ export function normalizeTareaRow(row: TareaRow): TareaItem {
   };
 }
 
-export async function getTareasFromSupabase(proyectoId?: string): Promise<TareaItem[]> {
+export async function getTareasFromSupabase(
+  proyectoId?: string,
+  allowedProyectoIds?: string[] | null
+): Promise<TareaItem[]> {
+  if (Array.isArray(allowedProyectoIds) && allowedProyectoIds.length === 0) return [];
   const rows: TareaRow[] = [];
-  const filtro =
-    proyectoId && proyectoId !== 'all' ? `&proyecto_id=eq.${encodeURIComponent(proyectoId)}` : '';
+  const filtro = buildProyectoFilter(proyectoId, allowedProyectoIds);
 
   for (let offset = 0; ; offset += FILAS_POR_BLOQUE) {
     const url = `${supabaseConfig().url}/rest/v1/tareas?select=*${filtro}&order=orden.asc,created_at.desc&limit=${FILAS_POR_BLOQUE}&offset=${offset}`;
@@ -742,9 +762,11 @@ export async function createTareaInSupabase(
 export async function updateTareaInSupabase(
   id: string,
   fields: Partial<TareaInput>,
-  actualizadoPor: string
+  actualizadoPor: string,
+  allowedProyectoIds?: string[] | null
 ): Promise<TareaItem> {
-  const url = `${supabaseConfig().url}/rest/v1/tareas?id=eq.${encodeURIComponent(id)}`;
+  const scope = buildProyectoFilter(undefined, allowedProyectoIds);
+  const url = `${supabaseConfig().url}/rest/v1/tareas?id=eq.${encodeURIComponent(id)}${scope}`;
 
   const body: Record<string, unknown> = {
     updated_at: new Date().toISOString(),

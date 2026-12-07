@@ -7,7 +7,7 @@ import {
   deleteAtencionInSupabase,
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
-import { puedeCrear, puedeEditar } from '@/types/auth';
+import { puedeCrear, puedeEditar, proyectosPermitidosDe, puedeVerProyecto } from '@/types/auth';
 
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_SEDE_VALIDO = /^[A-Za-z0-9_-]{1,64}$/;
@@ -28,12 +28,19 @@ export async function GET(request: NextRequest) {
   if (proyectoId && proyectoId !== 'all' && !UUID_VALIDO.test(proyectoId)) {
     return errorResponse('Identificador de proyecto no válido.', 400);
   }
+  if (proyectoId && proyectoId !== 'all' && !puedeVerProyecto(auth.usuario, proyectoId)) {
+    return errorResponse('No tiene acceso a este proyecto.', 403);
+  }
   if (sedeId && !ID_SEDE_VALIDO.test(sedeId)) {
     return errorResponse('Identificador de circuito no válido.', 400);
   }
 
   try {
-    const atenciones = await getAtencionesFromSupabase({ proyectoId, sedeId });
+    const atenciones = await getAtencionesFromSupabase({
+      proyectoId,
+      sedeId,
+      allowedProyectoIds: proyectosPermitidosDe(auth.usuario),
+    });
     return NextResponse.json({ success: true, atenciones, total: atenciones.length });
   } catch (err) {
     console.error('Error al consultar histórico de atenciones en Supabase:', err);
@@ -53,6 +60,9 @@ export async function POST(request: NextRequest) {
   }
   if (typeof fields.proyectoId !== 'string' || !UUID_VALIDO.test(fields.proyectoId)) {
     return errorResponse('Proyecto no válido.', 400);
+  }
+  if (!puedeVerProyecto(auth.usuario, fields.proyectoId)) {
+    return errorResponse('No tiene acceso a este proyecto.', 403);
   }
   if (typeof fields.sedeId !== 'string' || !ID_SEDE_VALIDO.test(fields.sedeId)) {
     return errorResponse('Debe seleccionar un circuito válido.', 400);
@@ -110,7 +120,12 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const atencion = await updateAtencionInSupabase(id, fields, auth.usuario.usuario);
+    const atencion = await updateAtencionInSupabase(
+      id,
+      fields,
+      auth.usuario.usuario,
+      proyectosPermitidosDe(auth.usuario)
+    );
     return NextResponse.json({ success: true, atencion });
   } catch (err) {
     console.error('Error al actualizar atención en Supabase:', err);

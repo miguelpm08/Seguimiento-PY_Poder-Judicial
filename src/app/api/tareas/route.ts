@@ -12,7 +12,7 @@ import {
   deleteTareaInSupabase,
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
-import { puedeCrear, puedeEditar } from '@/types/auth';
+import { puedeCrear, puedeEditar, proyectosPermitidosDe, puedeVerProyecto } from '@/types/auth';
 
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FECHA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
@@ -29,9 +29,12 @@ export async function GET(request: NextRequest) {
   if (proyectoId && proyectoId !== 'all' && !UUID_VALIDO.test(proyectoId)) {
     return errorResponse('Identificador de proyecto no válido.', 400);
   }
+  if (proyectoId && proyectoId !== 'all' && !puedeVerProyecto(auth.usuario, proyectoId)) {
+    return errorResponse('No tiene acceso a este proyecto.', 403);
+  }
 
   try {
-    const tareas = await getTareasFromSupabase(proyectoId);
+    const tareas = await getTareasFromSupabase(proyectoId, proyectosPermitidosDe(auth.usuario));
     return NextResponse.json({ success: true, tareas, total: tareas.length });
   } catch (err) {
     console.error('Error al consultar tareas en Supabase:', err);
@@ -51,6 +54,9 @@ export async function POST(request: NextRequest) {
   }
   if (typeof fields.proyectoId !== 'string' || !UUID_VALIDO.test(fields.proyectoId)) {
     return errorResponse('Debe seleccionar un proyecto válido.', 400);
+  }
+  if (!puedeVerProyecto(auth.usuario, fields.proyectoId)) {
+    return errorResponse('No tiene acceso a este proyecto.', 403);
   }
   if (typeof fields.titulo !== 'string' || !fields.titulo.trim()) {
     return errorResponse('El título de la tarea es obligatorio.', 400);
@@ -129,7 +135,12 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    const tarea = await updateTareaInSupabase(id, fields, auth.usuario.usuario);
+    const tarea = await updateTareaInSupabase(
+      id,
+      fields,
+      auth.usuario.usuario,
+      proyectosPermitidosDe(auth.usuario)
+    );
     return NextResponse.json({ success: true, tarea });
   } catch (err) {
     console.error('Error al actualizar tarea en Supabase:', err);
