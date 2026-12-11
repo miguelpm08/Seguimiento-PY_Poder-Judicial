@@ -2,7 +2,14 @@ import 'server-only';
 import { SedeItem } from '../types/sede';
 import { CampoPersonalizado, ProyectoItem, TipoCampoPersonalizado } from '../types/proyecto';
 import { AtencionItem, EstadoAtencion } from '../types/atencion';
-import { EstadoTarea, PrioridadTarea, TareaItem } from '../types/tarea';
+import {
+  EstadoTarea,
+  NotaTarea,
+  PrioridadTarea,
+  TareaItem,
+  parseNotasTarea,
+  serializeNotasTarea,
+} from '../types/tarea';
 
 // Credenciales solo del servidor (.env.local o variables de la plataforma); nunca llegan al navegador.
 // Las tablas proyectos y sedes tienen RLS sin permisos públicos: solo la clave secreta puede leer y escribir.
@@ -816,5 +823,71 @@ export async function deleteTareaInSupabase(id: string): Promise<void> {
     headers: supabaseHeaders(),
   });
   if (!res.ok) throw await supabaseError(res, 'eliminación de tarea');
+}
+
+export type NotaAccionInput =
+  | { tipo: 'add'; texto: string; autor: string; usuario: string }
+  | { tipo: 'edit'; notaId: string; texto: string; usuario: string; esAdmin: boolean }
+  | { tipo: 'delete'; notaId: string; usuario: string; esAdmin: boolean };
+
+/**
+ * Aplica una operación sobre las notas de una tarea leyendo primero la versión más reciente
+ * en Supabase, para evitar que dos compañeros que comentan al mismo tiempo se sobrescriban.
+ */
+export async function applyNotaAccionInSupabase(
+  id: string,
+  accion: NotaAccionInput,
+  allowedProyectoIds?: string[] | null
+): Promise<TareaItem> {
+  const scope = buildProyectoFilter(undefined, allowedProyectoIds);
+  const getUrl = `${supabaseConfig().url}/rest/v1/tareas?id=eq.${encodeURIComponent(id)}${scope}&select=*`;
+  const getRes = await fetch(getUrl, {
+    headers: supabaseHeaders({ Accept: 'application/json' }),
+    cache: 'no-store',
+  });
+  if (!getRes.ok) throw await supabaseError(getRes, 'lectura de tarea para notas');
+
+  const rows: TareaRow[] = (await getRes.json()) || [];
+  if (rows.length === 0) {
+    throw new Error(`No se encontró la tarea con id ${id} o no tiene acceso.`);
+  }
+
+  const actual = normalizeTareaRow(rows[0]);
+  const notasActuales = parseNotasTarea(
+    actual.descripcion,
+    actual.updatedBy || actual.creadoPor || 'Usuario',
+    actual.updatedAt || actual.createdAt
+  );
+
+  let nextNotas: NotaTarea[] = notasActuales;
+  if (accion.tipo === 'add') {
+    const nueva: NotaTarea = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      autor: accion.autor,
+      usuario: accion.usuario,
+      fecha: new Date().toISOString(),
+      texto: accion.texto.trim(),
+    };
+    nextNotas = [...notasActuales, nueva];
+  } else if (accion.tipo === 'edit') {
+    nextNotas = notasActuales.map((n) => {
+      if (n.id !== accion.notaId) return n;
+      if (!accion.esAdmin && n.usuario && n.usuario !== accion.usuario) return n;
+      return { ...n, texto: accion.texto.trim() };
+    });
+  } else if (accion.tipo === 'delete') {
+    nextNotas = notasActuales.filter((n) => {
+      if (n.id !== accion.notaId) return true;
+      if (!accion.esAdmin && n.usuario && n.usuario !== accion.usuario) return true;
+      return false;
+    });
+  }
+
+  return updateTareaInSupabase(
+    id,
+    { descripcion: serializeNotasTarea(nextNotas) },
+    accion.usuario,
+    allowedProyectoIds
+  );
 }
 

@@ -94,6 +94,13 @@ interface TableroPageProps {
       area: string;
     }>
   ) => Promise<void>;
+  onNotaAccion: (
+    id: string,
+    notaAccion:
+      | { tipo: 'add'; texto: string }
+      | { tipo: 'edit'; notaId: string; texto: string }
+      | { tipo: 'delete'; notaId: string }
+  ) => Promise<TareaItem>;
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -171,6 +178,7 @@ export default function TableroPage({
   onRetry,
   onCreate,
   onUpdate,
+  onNotaAccion,
   onDelete,
 }: TableroPageProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('tablero');
@@ -330,60 +338,62 @@ export default function TableroPage({
     texto: texto.trim(),
   });
 
+  // Notas en vivo: si la tarea ya existe, siempre refleja las notas más recientes del servidor (Realtime)
+  const notasVisibles = useMemo(() => {
+    if (!editingTarea) return notas;
+    const latest = tareas.find((t) => t.id === editingTarea.id) || editingTarea;
+    const autorFallback =
+      usuarios.find((u) => u.usuario === (latest.updatedBy || latest.creadoPor))?.nombre ||
+      latest.updatedBy ||
+      latest.creadoPor ||
+      'Usuario';
+    return parseNotasTarea(latest.descripcion, autorFallback, latest.updatedAt || latest.createdAt);
+  }, [editingTarea, tareas, notas, usuarios]);
+
   const handleAddNota = async () => {
     const texto = nuevaNota.trim();
     if (!texto || !canEdit) return;
-    const item = buildNota(texto);
-    const nextNotas = [...notas, item];
-    setNotas(nextNotas);
     setNuevaNota('');
 
-    // Si la tarea ya existe, guardamos la nota de inmediato en Supabase
+    // Si la tarea ya existe, el servidor combina la nota sobre la versión más reciente
     if (editingTarea) {
       setIsAddingNota(true);
       try {
-        await onUpdate(editingTarea.id, { descripcion: serializeNotasTarea(nextNotas) });
+        await onNotaAccion(editingTarea.id, { tipo: 'add', texto });
       } catch {
-        setNotas(notas);
         setNuevaNota(texto);
       } finally {
         setIsAddingNota(false);
       }
+      return;
     }
+
+    setNotas((prev) => [...prev, buildNota(texto)]);
   };
 
   const handleDeleteNota = async (notaId: string) => {
-    const nextNotas = notas.filter((n) => n.id !== notaId);
-    setNotas(nextNotas);
     if (editingNotaId === notaId) {
       setEditingNotaId(null);
       setEditingNotaText('');
     }
     if (editingTarea) {
-      try {
-        await onUpdate(editingTarea.id, { descripcion: serializeNotasTarea(nextNotas) });
-      } catch {
-        setNotas(notas);
-      }
+      await onNotaAccion(editingTarea.id, { tipo: 'delete', notaId }).catch(() => null);
+      return;
     }
+    setNotas((prev) => prev.filter((n) => n.id !== notaId));
   };
 
   const handleSaveEditedNota = async (notaId: string) => {
     const texto = editingNotaText.trim();
     if (!texto) return;
-    const prevNotas = notas;
-    const nextNotas = notas.map((n) => (n.id === notaId ? { ...n, texto } : n));
-    setNotas(nextNotas);
     setEditingNotaId(null);
     setEditingNotaText('');
 
     if (editingTarea) {
-      try {
-        await onUpdate(editingTarea.id, { descripcion: serializeNotasTarea(nextNotas) });
-      } catch {
-        setNotas(prevNotas);
-      }
+      await onNotaAccion(editingTarea.id, { tipo: 'edit', notaId, texto }).catch(() => null);
+      return;
     }
+    setNotas((prev) => prev.map((n) => (n.id === notaId ? { ...n, texto } : n)));
   };
 
   const formatNotaFecha = (iso: string) => {
@@ -405,15 +415,13 @@ export default function TableroPage({
 
     const userObj = usuarios.find((u) => u.usuario === responsableUsuario);
     const sedeObj = sedeId ? sedes.find((s) => s.id === sedeId) : undefined;
-    const finalNotas = nuevaNota.trim() ? [...notas, buildNota(nuevaNota)] : notas;
-    const serializedDescripcion = serializeNotasTarea(finalNotas);
 
     setIsSaving(true);
     try {
       if (editingTarea) {
+        // Guardamos campos sin sobrescribir descripcion (las notas se combinan aparte en servidor)
         await onUpdate(editingTarea.id, {
           titulo: titulo.trim(),
-          descripcion: serializedDescripcion,
           estado,
           prioridad,
           porcentajeAvance,
@@ -426,7 +434,13 @@ export default function TableroPage({
           circuito: sedeObj?.circuito || '',
           sedeNombre: sedeObj?.title || '',
         });
+        if (nuevaNota.trim()) {
+          await onNotaAccion(editingTarea.id, { tipo: 'add', texto: nuevaNota.trim() });
+          setNuevaNota('');
+        }
       } else {
+        const finalNotas = nuevaNota.trim() ? [...notas, buildNota(nuevaNota)] : notas;
+        const serializedDescripcion = serializeNotasTarea(finalNotas);
         await onCreate({
           proyectoId,
           titulo: titulo.trim(),
@@ -1492,7 +1506,7 @@ export default function TableroPage({
                   <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
                     <span className="font-bold text-slate-800 text-xs uppercase tracking-wider inline-flex items-center gap-2">
                       <MessageSquare className="w-4 h-4 text-red-600" />
-                      <span>Notas y Seguimiento ({notas.length})</span>
+                      <span>Notas y Seguimiento ({notasVisibles.length})</span>
                     </span>
                     <span className="text-[11px] text-slate-400">
                       Autor, fecha y hora automáticos
@@ -1501,7 +1515,7 @@ export default function TableroPage({
 
                   {/* Lista de recuadros de notas */}
                   <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-3 bg-slate-50/40">
-                    {notas.length === 0 ? (
+                    {notasVisibles.length === 0 ? (
                       <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center text-slate-400">
                         <MessageSquare className="w-7 h-7 text-slate-300 mb-2" />
                         <p className="text-xs font-semibold text-slate-500">
@@ -1512,7 +1526,7 @@ export default function TableroPage({
                         </p>
                       </div>
                     ) : (
-                      notas.map((nota) => {
+                      notasVisibles.map((nota) => {
                         const puedeGestionarNota =
                           canDelete || (canEdit && (!nota.usuario || nota.usuario === currentUsername));
                         const isEditingThis = editingNotaId === nota.id;

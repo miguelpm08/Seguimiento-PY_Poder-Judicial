@@ -15,6 +15,7 @@ import TableroPage from '@/components/TableroPage';
 import ConfiguracionPage from '@/components/ConfiguracionPage';
 import SedeDetailSubScreen from '@/components/SedeDetailSubScreen';
 import NewSedeModal from '@/components/NewSedeModal';
+import { RecursoRealtime, useRealtimeSync } from '@/lib/realtime-client';
 import { CheckCircle2, AlertCircle, CloudOff, RefreshCw } from 'lucide-react';
 
 const STORAGE_PROYECTO_KEY = 'on_selected_proyecto_id';
@@ -607,6 +608,83 @@ export default function Home() {
     showNotification('Tarea eliminada.', 'info');
   };
 
+  // Operación concurrente segura sobre notas de una tarea (merge en servidor)
+  const handleNotaAccion = async (
+    id: string,
+    notaAccion:
+      | { tipo: 'add'; texto: string }
+      | { tipo: 'edit'; notaId: string; texto: string }
+      | { tipo: 'delete'; notaId: string }
+  ): Promise<TareaItem> => {
+    const res = await fetch('/api/tareas', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, notaAccion }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.tarea) {
+      failRequest(res, data, 'No se pudo guardar el cambio en la nota.');
+    }
+
+    const updated = data.tarea as TareaItem;
+    setTareas((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    return updated;
+  };
+
+  // Sincronización silenciosa en vivo cuando otro compañero guarda un cambio
+  const handleRealtimeCambio = useCallback(
+    async (recurso: RecursoRealtime) => {
+      if (!user || !selectedProyectoId) return;
+      try {
+        if (recurso === 'tareas') {
+          const res = await fetch(
+            `/api/tareas?proyectoId=${encodeURIComponent(selectedProyectoId)}`,
+            { cache: 'no-store' }
+          );
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && Array.isArray(data.tareas)) {
+            setTareas(data.tareas);
+          }
+        } else if (recurso === 'atenciones') {
+          const res = await fetch(
+            `/api/atenciones?proyectoId=${encodeURIComponent(selectedProyectoId)}`,
+            { cache: 'no-store' }
+          );
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && Array.isArray(data.atenciones)) {
+            setAtenciones(data.atenciones);
+          }
+        } else if (recurso === 'sedes') {
+          const res = await fetch(
+            `/api/sedes?proyectoId=${encodeURIComponent(selectedProyectoId)}`,
+            { cache: 'no-store' }
+          );
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && Array.isArray(data.sedes)) {
+            setSedes(data.sedes);
+          }
+        } else if (recurso === 'proyectos') {
+          const query = puedeCrear(user.rol) ? '?incluirInactivos=1' : '';
+          const res = await fetch(`/api/proyectos${query}`, { cache: 'no-store' });
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && Array.isArray(data.proyectos)) {
+            setProyectos(data.proyectos);
+          }
+        }
+      } catch {
+        // Silencioso: no interrumpe al usuario si falla una recarga en segundo plano
+      }
+    },
+    [user, selectedProyectoId]
+  );
+
+  useRealtimeSync({
+    enabled: Boolean(user && selectedProyectoId),
+    selectedProyectoId,
+    onCambio: handleRealtimeCambio,
+  });
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-red-600">
@@ -748,6 +826,7 @@ export default function Home() {
               onRetry={() => loadTareas(selectedProyectoId)}
               onCreate={handleCreateTarea}
               onUpdate={handleUpdateTarea}
+              onNotaAccion={handleNotaAccion}
               onDelete={handleDeleteTarea}
             />
           ) : activeTab === 'atenciones' ? (

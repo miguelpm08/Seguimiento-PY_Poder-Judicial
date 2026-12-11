@@ -6,6 +6,7 @@ import {
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
 import { puedeCrear, proyectosPermitidosDe } from '@/types/auth';
+import { broadcastCambio } from '@/lib/realtime';
 
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,6 +45,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const proyecto = await createProyectoInSupabase(fields, auth.usuario.usuario);
+    await broadcastCambio('proyectos', proyecto.id, auth.usuario.usuario);
     return NextResponse.json({ success: true, proyecto });
   } catch (err) {
     console.error('Error al crear proyecto en Supabase:', err);
@@ -68,6 +70,7 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const proyecto = await updateProyectoInSupabase(id, fields, auth.usuario.usuario);
+    await broadcastCambio('proyectos', proyecto.id, auth.usuario.usuario);
     return NextResponse.json({ success: true, proyecto });
   } catch (err) {
     console.error('Error al actualizar proyecto en Supabase:', err);

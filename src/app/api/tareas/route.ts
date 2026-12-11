@@ -10,7 +10,9 @@ import {
   createTareaInSupabase,
   updateTareaInSupabase,
   deleteTareaInSupabase,
+  applyNotaAccionInSupabase,
 } from '@/lib/supabase';
+import { broadcastCambio } from '@/lib/realtime';
 import { exigirRol } from '@/lib/auth';
 import { puedeCrear, puedeEditar, proyectosPermitidosDe, puedeVerProyecto } from '@/types/auth';
 
@@ -88,6 +90,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const tarea = await createTareaInSupabase(fields, auth.usuario.usuario);
+    await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
     return NextResponse.json({ success: true, tarea });
   } catch (err) {
     console.error('Error al crear tarea en Supabase:', err);
@@ -102,8 +105,90 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const id = body?.id;
   const fields = body?.fields;
+  const notaAccion = body?.notaAccion;
 
-  if (typeof id !== 'string' || !UUID_VALIDO.test(id) || !fields || typeof fields !== 'object') {
+  if (typeof id !== 'string' || !UUID_VALIDO.test(id)) {
+    return errorResponse('Solicitud inválida.', 400);
+  }
+
+  // Operación concurrente segura sobre notas (lee última versión en Supabase y combina)
+  if (notaAccion && typeof notaAccion === 'object') {
+    const tipo = notaAccion.tipo;
+    if (tipo === 'add') {
+      if (typeof notaAccion.texto !== 'string' || !notaAccion.texto.trim()) {
+        return errorResponse('La nota no puede estar vacía.', 400);
+      }
+      try {
+        const tarea = await applyNotaAccionInSupabase(
+          id,
+          {
+            tipo: 'add',
+            texto: notaAccion.texto,
+            autor: auth.usuario.nombre || auth.usuario.usuario,
+            usuario: auth.usuario.usuario,
+          },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, tarea });
+      } catch (err) {
+        console.error('Error al agregar nota en Supabase:', err);
+        return errorResponse('No se pudo guardar la nota.', 502);
+      }
+    }
+    if (tipo === 'edit') {
+      if (
+        typeof notaAccion.notaId !== 'string' ||
+        typeof notaAccion.texto !== 'string' ||
+        !notaAccion.texto.trim()
+      ) {
+        return errorResponse('Datos de nota inválidos.', 400);
+      }
+      try {
+        const tarea = await applyNotaAccionInSupabase(
+          id,
+          {
+            tipo: 'edit',
+            notaId: notaAccion.notaId,
+            texto: notaAccion.texto,
+            usuario: auth.usuario.usuario,
+            esAdmin: puedeCrear(auth.usuario.rol),
+          },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, tarea });
+      } catch (err) {
+        console.error('Error al editar nota en Supabase:', err);
+        return errorResponse('No se pudo editar la nota.', 502);
+      }
+    }
+    if (tipo === 'delete') {
+      if (typeof notaAccion.notaId !== 'string') {
+        return errorResponse('Identificador de nota inválido.', 400);
+      }
+      try {
+        const tarea = await applyNotaAccionInSupabase(
+          id,
+          {
+            tipo: 'delete',
+            notaId: notaAccion.notaId,
+            usuario: auth.usuario.usuario,
+            esAdmin: puedeCrear(auth.usuario.rol),
+          },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, tarea });
+      } catch (err) {
+        console.error('Error al eliminar nota en Supabase:', err);
+        return errorResponse('No se pudo eliminar la nota.', 502);
+      }
+    }
+    return errorResponse('Acción de nota no válida.', 400);
+  }
+
+  if (!fields || typeof fields !== 'object') {
     return errorResponse('Solicitud inválida.', 400);
   }
   if (fields.titulo !== undefined && (typeof fields.titulo !== 'string' || !fields.titulo.trim())) {
@@ -141,6 +226,7 @@ export async function PATCH(request: NextRequest) {
       auth.usuario.usuario,
       proyectosPermitidosDe(auth.usuario)
     );
+    await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
     return NextResponse.json({ success: true, tarea });
   } catch (err) {
     console.error('Error al actualizar tarea en Supabase:', err);
@@ -159,6 +245,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await deleteTareaInSupabase(id);
+    await broadcastCambio('tareas', 'all', auth.usuario.usuario);
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('Error al eliminar tarea en Supabase:', err);

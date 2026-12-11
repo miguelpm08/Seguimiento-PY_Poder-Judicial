@@ -8,6 +8,7 @@ import {
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
 import { puedeCrear, puedeEditar, proyectosPermitidosDe, puedeVerProyecto } from '@/types/auth';
+import { broadcastCambio } from '@/lib/realtime';
 
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_SEDE_VALIDO = /^[A-Za-z0-9_-]{1,64}$/;
@@ -88,6 +89,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const atencion = await createAtencionInSupabase(fields, auth.usuario.usuario);
+    await broadcastCambio('atenciones', atencion.proyectoId, auth.usuario.usuario);
     return NextResponse.json({ success: true, atencion });
   } catch (err) {
     console.error('Error al registrar atención en Supabase:', err);
@@ -126,6 +128,7 @@ export async function PATCH(request: NextRequest) {
       auth.usuario.usuario,
       proyectosPermitidosDe(auth.usuario)
     );
+    await broadcastCambio('atenciones', atencion.proyectoId, auth.usuario.usuario);
     return NextResponse.json({ success: true, atencion });
   } catch (err) {
     console.error('Error al actualizar atención en Supabase:', err);
@@ -144,6 +147,7 @@ export async function DELETE(request: NextRequest) {
 
   try {
     await deleteAtencionInSupabase(id);
+    await broadcastCambio('atenciones', 'all', auth.usuario.usuario);
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('Error al eliminar atención en Supabase:', err);

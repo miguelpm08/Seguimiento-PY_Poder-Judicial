@@ -7,6 +7,7 @@ import {
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
 import { puedeCrear, puedeEditar, proyectosPermitidosDe, puedeVerProyecto } from '@/types/auth';
+import { broadcastCambio } from '@/lib/realtime';
 
 // Única fuente de datos: Supabase. Si no responde, se informa el error; nunca se sirven datos locales.
 // Cada operación exige sesión válida y el rol adecuado: lectura (todos), edición (admin/editor), creación (admin).
@@ -73,6 +74,7 @@ export async function PATCH(request: NextRequest) {
       auth.usuario.usuario,
       proyectosPermitidosDe(auth.usuario)
     );
+    await broadcastCambio('sedes', sede.proyectoId, auth.usuario.usuario);
     return NextResponse.json({ success: true, sede });
   } catch (err) {
     console.error('Error al actualizar circuito en Supabase:', err);
@@ -102,6 +104,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const sede = await createSedeInSupabase(fields, auth.usuario.usuario);
+    await broadcastCambio('sedes', sede.proyectoId, auth.usuario.usuario);
     return NextResponse.json({ success: true, sede });
   } catch (err) {
     console.error('Error al crear circuito en Supabase:', err);
