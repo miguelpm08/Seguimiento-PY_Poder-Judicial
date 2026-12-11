@@ -161,6 +161,8 @@ async function main() {
         gestor_proyecto: cleanText(row['Gestor de Proyecto']) || null,
         codigo_proyecto: cleanText(row['Código de Proyecto']) || null,
         codigo_crm: cleanText(row['Código CRM']) || null,
+        fecha_alta: cleanText(row['Fecha de alta']) || null,
+        proyeccion_alta: cleanText(row['Proyección alta']) || null,
         mrc: mrcNum,
         updated_at: now,
         updated_by: 'import_excel',

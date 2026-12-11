@@ -41,6 +41,8 @@ export default function NewSedeModal({
   const [gestorProyecto, setGestorProyecto] = useState(initialProyecto?.gestorProyecto || '');
   const [codigoProyecto, setCodigoProyecto] = useState(initialProyecto?.codigoProyecto || '');
   const [codigoCrm, setCodigoCrm] = useState('');
+  const [fechaAlta, setFechaAlta] = useState('');
+  const [proyeccionAlta, setProyeccionAlta] = useState('');
   const [mrc, setMrc] = useState('');
   const [datosProyecto, setDatosProyecto] = useState<Record<string, string>>({});
 
@@ -94,6 +96,8 @@ export default function NewSedeModal({
         gestorProyecto: gestorProyecto.trim(),
         codigoProyecto: codigoProyecto.trim(),
         codigoCrm: codigoCrm.trim(),
+        fechaAlta: fechaAlta || undefined,
+        proyeccionAlta: proyeccionAlta || undefined,
         mrc: mrc !== '' ? Number(mrc) : undefined,
         datosProyecto,
       });
@@ -341,6 +345,24 @@ export default function NewSedeModal({
                 onChange={(e) => setCodigoCrm(e.target.value)}
                 placeholder="Ej. CRM-88421"
                 className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-mono text-slate-900 focus:border-red-600 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Fecha de alta</label>
+              <input
+                type="date"
+                value={fechaAlta}
+                onChange={(e) => setFechaAlta(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Proyección alta</label>
+              <input
+                type="date"
+                value={proyeccionAlta}
+                onChange={(e) => setProyeccionAlta(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-slate-900 focus:border-red-600 outline-none"
               />
             </div>
           </div>

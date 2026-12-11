@@ -162,6 +162,8 @@ export default function SedesTable({
       'Gestor de Proyecto',
       'Código de Proyecto',
       'Código CRM',
+      'Fecha de alta',
+      'Proyección alta',
       'MRC (S/)',
       ...customFields.map((c) => c.label),
     ];
@@ -191,6 +193,8 @@ export default function SedesTable({
         s.gestorProyecto,
         s.codigoProyecto,
         s.codigoCrm,
+        s.fechaAlta,
+        s.proyeccionAlta,
         s.mrc,
         ...customFields.map((c) => s.datosProyecto?.[c.key] || ''),
       ].map(csvCell)
@@ -224,7 +228,7 @@ export default function SedesTable({
     }
   };
 
-  const totalColSpan = 9 + tableCustomFields.length;
+  const totalColSpan = 11 + tableCustomFields.length;
 
   return (
     <div className="w-full space-y-4">
@@ -366,6 +370,8 @@ export default function SedesTable({
                 <th className="py-2.5 px-3 w-36">Estado / Sub Estado</th>
                 <th className="py-2.5 px-3 w-44">Jefe / Gestor</th>
                 <th className="py-2.5 px-3 w-36">Cód. Proy / CRM</th>
+                <th className="py-2.5 px-3 w-28">Fecha de alta</th>
+                <th className="py-2.5 px-3 w-28">Proyección alta</th>
                 {tableCustomFields.map((campo) => (
                   <th key={campo.key} className="py-2.5 px-3 w-36">
                     {campo.label}
@@ -487,6 +493,16 @@ export default function SedesTable({
                             <span className="text-[10px] text-slate-400">CRM: {sede.codigoCrm}</span>
                           )}
                         </div>
+                      </td>
+
+                      {/* Fecha de alta */}
+                      <td className="py-2 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                        {sede.fechaAlta || <span className="text-slate-300">—</span>}
+                      </td>
+
+                      {/* Proyección alta */}
+                      <td className="py-2 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                        {sede.proyeccionAlta || <span className="text-slate-300">—</span>}
                       </td>
 
                       {/* Columnas propias del proyecto */}

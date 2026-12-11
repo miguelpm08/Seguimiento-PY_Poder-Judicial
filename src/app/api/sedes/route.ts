@@ -15,6 +15,7 @@ import { broadcastCambio } from '@/lib/realtime';
 const ESTADOS_VALIDOS: EstadoSede[] = ['Pendiente', 'Programado', 'Validado', 'Migrado', 'Observado'];
 const ID_VALIDO = /^[A-Za-z0-9_-]{1,64}$/;
 const UUID_VALIDO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FECHA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
 
 function errorResponse(message: string, status: number) {
   return NextResponse.json({ success: false, error: message }, { status });
@@ -66,6 +67,12 @@ export async function PATCH(request: NextRequest) {
   if (fields.mrc !== undefined && fields.mrc !== null && Number.isNaN(Number(fields.mrc))) {
     return errorResponse('El valor de MRC debe ser numérico.', 400);
   }
+  if (fields.fechaAlta && !FECHA_VALIDA.test(fields.fechaAlta)) {
+    return errorResponse('Fecha de alta no válida (YYYY-MM-DD).', 400);
+  }
+  if (fields.proyeccionAlta && !FECHA_VALIDA.test(fields.proyeccionAlta)) {
+    return errorResponse('Proyección alta no válida (YYYY-MM-DD).', 400);
+  }
 
   try {
     const sede = await updateSedeInSupabase(
@@ -100,6 +107,12 @@ export async function POST(request: NextRequest) {
   }
   if (fields.mrc !== undefined && fields.mrc !== null && Number.isNaN(Number(fields.mrc))) {
     return errorResponse('El valor de MRC debe ser numérico.', 400);
+  }
+  if (fields.fechaAlta && !FECHA_VALIDA.test(fields.fechaAlta)) {
+    return errorResponse('Fecha de alta no válida (YYYY-MM-DD).', 400);
+  }
+  if (fields.proyeccionAlta && !FECHA_VALIDA.test(fields.proyeccionAlta)) {
+    return errorResponse('Proyección alta no válida (YYYY-MM-DD).', 400);
   }
 
   try {

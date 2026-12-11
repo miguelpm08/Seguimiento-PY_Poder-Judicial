@@ -254,6 +254,8 @@ interface SedeRow {
   gestor_proyecto?: string | null;
   codigo_proyecto?: string | null;
   codigo_crm?: string | null;
+  fecha_alta?: string | null;
+  proyeccion_alta?: string | null;
   mrc?: number | string | null;
   datos_proyecto?: Record<string, unknown> | null;
   // Columnas heredadas de PJ (solo lectura de respaldo si datos_proyecto no tuviera aún la clave)
@@ -312,6 +314,8 @@ export function normalizeSupabaseRow(row: SedeRow): SedeItem {
     gestorProyecto: row.gestor_proyecto || '',
     codigoProyecto: row.codigo_proyecto || '',
     codigoCrm: row.codigo_crm || '',
+    fechaAlta: row.fecha_alta || '',
+    proyeccionAlta: row.proyeccion_alta || '',
     mrc: row.mrc !== undefined && row.mrc !== null && row.mrc !== '' ? Number(row.mrc) : undefined,
     datosProyecto,
     lastModified: row.updated_at || row.created_at || undefined,
@@ -387,6 +391,8 @@ export async function updateSedeInSupabase(
   if (fields.gestorProyecto !== undefined) body.gestor_proyecto = fields.gestorProyecto.trim() || null;
   if (fields.codigoProyecto !== undefined) body.codigo_proyecto = fields.codigoProyecto.trim() || null;
   if (fields.codigoCrm !== undefined) body.codigo_crm = fields.codigoCrm.trim() || null;
+  if (fields.fechaAlta !== undefined) body.fecha_alta = fields.fechaAlta.trim() || null;
+  if (fields.proyeccionAlta !== undefined) body.proyeccion_alta = fields.proyeccionAlta.trim() || null;
   if (fields.mrc !== undefined) body.mrc = fields.mrc === null ? null : Number(fields.mrc);
   if (fields.datosProyecto !== undefined) {
     body.datos_proyecto = sanitizeDatosProyecto(fields.datosProyecto);
@@ -430,6 +436,8 @@ export async function createSedeInSupabase(
     gestor_proyecto: fields.gestorProyecto?.trim() || null,
     codigo_proyecto: fields.codigoProyecto?.trim() || null,
     codigo_crm: fields.codigoCrm?.trim() || null,
+    fecha_alta: fields.fechaAlta?.trim() || null,
+    proyeccion_alta: fields.proyeccionAlta?.trim() || null,
     datos_proyecto: sanitizeDatosProyecto(fields.datosProyecto ?? {}),
     updated_by: creadoPor,
   };

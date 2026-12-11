@@ -17,6 +17,8 @@ export interface SedeItem {
   gestorProyecto?: string;
   codigoProyecto?: string;
   codigoCrm?: string;
+  fechaAlta?: string; // YYYY-MM-DD
+  proyeccionAlta?: string; // YYYY-MM-DD
   mrc?: number; // Cargo Mensual Recurrente en Soles (S/)
 
   // Campos propios de cada proyecto (ej. en Poder Judicial: codigo_sede, corte, tipo_sede, sector, fecha_programada, tipo_visita, observaciones)

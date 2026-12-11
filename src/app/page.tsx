@@ -359,6 +359,8 @@ export default function Home() {
           gestorProyecto: updatedSede.gestorProyecto,
           codigoProyecto: updatedSede.codigoProyecto,
           codigoCrm: updatedSede.codigoCrm,
+          fechaAlta: updatedSede.fechaAlta,
+          proyeccionAlta: updatedSede.proyeccionAlta,
           mrc: updatedSede.mrc ?? null,
           datosProyecto: updatedSede.datosProyecto,
         },
