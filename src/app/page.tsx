@@ -5,6 +5,7 @@ import { SedeItem } from '@/types/sede';
 import { ProyectoItem } from '@/types/proyecto';
 import { AtencionItem, EstadoAtencion } from '@/types/atencion';
 import { EstadoTarea, PrioridadTarea, TareaItem, UsuarioAsignable } from '@/types/tarea';
+import { EstadoTst, ProgramacionTstItem } from '@/types/programacionTst';
 import { UsuarioSesion, puedeCrear, puedeEditar } from '@/types/auth';
 import LoginScreen from '@/components/LoginScreen';
 import Sidebar, { ActiveTab } from '@/components/Sidebar';
@@ -12,6 +13,7 @@ import SedesTable from '@/components/SedesTable';
 import DashboardPage from '@/components/DashboardPage';
 import AtencionesPage from '@/components/AtencionesPage';
 import TableroPage from '@/components/TableroPage';
+import ProgramacionTstPage from '@/components/ProgramacionTstPage';
 import ConfiguracionPage from '@/components/ConfiguracionPage';
 import SedeDetailSubScreen from '@/components/SedeDetailSubScreen';
 import NewSedeModal from '@/components/NewSedeModal';
@@ -31,6 +33,9 @@ export default function Home() {
   const [tareas, setTareas] = useState<TareaItem[]>([]);
   const [tareasLoading, setTareasLoading] = useState<boolean>(false);
   const [tareasError, setTareasError] = useState<string | null>(null);
+  const [programacionTst, setProgramacionTst] = useState<ProgramacionTstItem[]>([]);
+  const [tstLoading, setTstLoading] = useState<boolean>(false);
+  const [tstError, setTstError] = useState<string | null>(null);
   const [usuariosAsignables, setUsuariosAsignables] = useState<UsuarioAsignable[]>([]);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -72,6 +77,8 @@ export default function Home() {
     setAtencionesError(null);
     setTareas([]);
     setTareasError(null);
+    setProgramacionTst([]);
+    setTstError(null);
     setUsuariosAsignables([]);
     setHasLoaded(false);
     setLoadError(null);
@@ -124,6 +131,42 @@ export default function Home() {
       // No bloquea la plataforma si falla
     }
   }, []);
+
+  // Cargar programación TST filtrada por proyectoId
+  const loadProgramacionTst = useCallback(
+    async (proyectoId: string) => {
+      if (!proyectoId) {
+        setProgramacionTst([]);
+        return;
+      }
+      setTstLoading(true);
+      try {
+        const res = await fetch(
+          `/api/programacion-tst?proyectoId=${encodeURIComponent(proyectoId)}`,
+          { cache: 'no-store' }
+        );
+        if (res.status === 401) {
+          handleSessionExpired();
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success || !Array.isArray(data.programaciones)) {
+          throw new Error(data?.error || 'No se pudo cargar la programación TST.');
+        }
+        setProgramacionTst(data.programaciones);
+        setTstError(null);
+      } catch (err) {
+        console.error(err);
+        setProgramacionTst([]);
+        setTstError(
+          (err instanceof Error && err.message) || 'No se pudo cargar la programación TST.'
+        );
+      } finally {
+        setTstLoading(false);
+      }
+    },
+    [handleSessionExpired]
+  );
 
   // Cargar histórico de atenciones filtrado por proyectoId (independiente de sedes)
   const loadAtenciones = useCallback(
@@ -245,6 +288,7 @@ export default function Home() {
           loadSedes(nextId, true),
           loadAtenciones(nextId),
           loadTareas(nextId),
+          loadProgramacionTst(nextId),
           loadUsuariosAsignables(),
         ]);
       } catch (err) {
@@ -257,7 +301,14 @@ export default function Home() {
         setIsRefreshing(false);
       }
     },
-    [handleSessionExpired, loadSedes, loadAtenciones, loadTareas, loadUsuariosAsignables]
+    [
+      handleSessionExpired,
+      loadSedes,
+      loadAtenciones,
+      loadTareas,
+      loadProgramacionTst,
+      loadUsuariosAsignables,
+    ]
   );
 
   // Recuperar sesión al iniciar
@@ -305,8 +356,9 @@ export default function Home() {
       loadSedes(proyectoId, false);
       loadAtenciones(proyectoId);
       loadTareas(proyectoId);
+      loadProgramacionTst(proyectoId);
     },
-    [loadSedes, loadAtenciones, loadTareas]
+    [loadSedes, loadAtenciones, loadTareas, loadProgramacionTst]
   );
 
   const handleLoginSuccess = (usuario: UsuarioSesion) => {
@@ -634,6 +686,84 @@ export default function Home() {
     return updated;
   };
 
+  // Crear programación TST
+  const handleCreateTst = async (fields: {
+    proyectoId: string;
+    sedeId?: string;
+    circuito?: string;
+    sedeNombre?: string;
+    titulo: string;
+    especialista?: string;
+    fecha: string;
+    horaInicio: string;
+    horaFin: string;
+    estado: EstadoTst;
+    notas?: string;
+  }) => {
+    const res = await fetch('/api/programacion-tst', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.programacion) {
+      failRequest(res, data, 'No se pudo crear la programación TST.');
+    }
+
+    const created = data.programacion as ProgramacionTstItem;
+    setProgramacionTst((prev) => [created, ...prev]);
+    showNotification(`Actividad "${created.titulo}" programada.`, 'success');
+  };
+
+  // Actualizar programación TST
+  const handleUpdateTst = async (
+    id: string,
+    fields: Partial<{
+      proyectoId: string;
+      sedeId: string;
+      circuito: string;
+      sedeNombre: string;
+      titulo: string;
+      especialista: string;
+      fecha: string;
+      horaInicio: string;
+      horaFin: string;
+      estado: EstadoTst;
+      notas: string;
+    }>
+  ) => {
+    const res = await fetch('/api/programacion-tst', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, fields }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.programacion) {
+      failRequest(res, data, 'No se pudo actualizar la programación TST.');
+    }
+
+    const updated = data.programacion as ProgramacionTstItem;
+    setProgramacionTst((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    showNotification('Programación TST actualizada.', 'success');
+  };
+
+  // Eliminar programación TST (solo admin)
+  const handleDeleteTst = async (id: string) => {
+    const res = await fetch(`/api/programacion-tst?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success) {
+      failRequest(res, data, 'No se pudo eliminar la programación TST.');
+    }
+
+    setProgramacionTst((prev) => prev.filter((p) => p.id !== id));
+    showNotification('Programación TST eliminada.', 'info');
+  };
+
   // Sincronización silenciosa en vivo cuando otro compañero guarda un cambio
   const handleRealtimeCambio = useCallback(
     async (recurso: RecursoRealtime) => {
@@ -665,6 +795,15 @@ export default function Home() {
           const data = await res.json().catch(() => null);
           if (res.ok && data?.success && Array.isArray(data.sedes)) {
             setSedes(data.sedes);
+          }
+        } else if (recurso === 'programacion_tst') {
+          const res = await fetch(
+            `/api/programacion-tst?proyectoId=${encodeURIComponent(selectedProyectoId)}`,
+            { cache: 'no-store' }
+          );
+          const data = await res.json().catch(() => null);
+          if (res.ok && data?.success && Array.isArray(data.programaciones)) {
+            setProgramacionTst(data.programaciones);
           }
         } else if (recurso === 'proyectos') {
           const query = puedeCrear(user.rol) ? '?incluirInactivos=1' : '';
@@ -706,6 +845,8 @@ export default function Home() {
       ? `HISTÓRICO DE ATENCIONES — ${activeProyecto ? activeProyecto.nombre.toUpperCase() : 'TODOS LOS PROYECTOS'}`
       : activeTab === 'tablero'
       ? `BACKLOG & CRONOGRAMA — ${activeProyecto ? activeProyecto.nombre.toUpperCase() : 'TODOS LOS PROYECTOS'}`
+      : activeTab === 'programacion_tst'
+      ? `PROGRAMACIÓN TST — ${activeProyecto ? activeProyecto.nombre.toUpperCase() : 'TODOS LOS PROYECTOS'}`
       : activeProyecto
       ? activeProyecto.nombre.toUpperCase()
       : 'TODOS LOS PROYECTOS';
@@ -747,6 +888,8 @@ export default function Home() {
                 ? `Atenciones (${atenciones.length})`
                 : activeTab === 'tablero'
                 ? `Tareas (${tareas.length})`
+                : activeTab === 'programacion_tst'
+                ? `Programación TST (${programacionTst.length})`
                 : activeTab === 'configuracion'
                 ? `${proyectos.filter((p) => p.activo).length} Proyectos Activos`
                 : `Circuitos (${sedes.length})`}
@@ -845,6 +988,21 @@ export default function Home() {
               onCreate={handleCreateAtencion}
               onUpdate={handleUpdateAtencion}
               onDelete={handleDeleteAtencion}
+            />
+          ) : activeTab === 'programacion_tst' ? (
+            <ProgramacionTstPage
+              items={programacionTst}
+              isLoading={tstLoading}
+              error={tstError}
+              sedes={sedes}
+              proyectos={proyectos}
+              activeProyecto={activeProyecto}
+              canEdit={puedeEditar(user.rol)}
+              canDelete={puedeCrear(user.rol)}
+              onRetry={() => loadProgramacionTst(selectedProyectoId)}
+              onCreate={handleCreateTst}
+              onUpdate={handleUpdateTst}
+              onDelete={handleDeleteTst}
             />
           ) : activeTab === 'sedes' ? (
             <SedesTable

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-export type RecursoRealtime = 'sedes' | 'tareas' | 'atenciones' | 'proyectos';
+export type RecursoRealtime = 'sedes' | 'tareas' | 'atenciones' | 'proyectos' | 'programacion_tst';
 
 const REALTIME_CHANNEL = 'seguimiento-cambios';
 const REALTIME_EVENT = 'cambio';

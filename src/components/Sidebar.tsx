@@ -10,6 +10,7 @@ import {
   FolderKanban,
   History,
   Kanban,
+  CalendarClock,
   ChevronsUpDown,
   KeyRound,
   X,
@@ -21,7 +22,13 @@ import {
 import { Rol, puedeCrear } from '@/types/auth';
 import { ProyectoItem } from '@/types/proyecto';
 
-export type ActiveTab = 'sedes' | 'dashboard' | 'atenciones' | 'tablero' | 'configuracion';
+export type ActiveTab =
+  | 'sedes'
+  | 'dashboard'
+  | 'atenciones'
+  | 'tablero'
+  | 'programacion_tst'
+  | 'configuracion';
 
 const ETIQUETA_ROL: Record<Rol, string> = {
   admin: 'Administrador',
@@ -222,6 +229,16 @@ export default function Sidebar({
             <button onClick={() => onSelectTab('atenciones')} className={navItemClass('atenciones')}>
               <History className={`w-4 h-4 ${activeTab === 'atenciones' ? 'text-white' : 'text-slate-500'}`} />
               <span>Histórico de Atenciones</span>
+            </button>
+
+            <button
+              onClick={() => onSelectTab('programacion_tst')}
+              className={navItemClass('programacion_tst')}
+            >
+              <CalendarClock
+                className={`w-4 h-4 ${activeTab === 'programacion_tst' ? 'text-white' : 'text-slate-500'}`}
+              />
+              <span>Programación TST</span>
             </button>
           </nav>
         </div>

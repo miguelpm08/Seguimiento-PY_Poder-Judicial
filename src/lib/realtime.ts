@@ -1,6 +1,6 @@
 import 'server-only';
 
-export type RecursoRealtime = 'sedes' | 'tareas' | 'atenciones' | 'proyectos';
+export type RecursoRealtime = 'sedes' | 'tareas' | 'atenciones' | 'proyectos' | 'programacion_tst';
 
 export const REALTIME_CHANNEL = 'seguimiento-cambios';
 export const REALTIME_EVENT = 'cambio';

@@ -10,6 +10,7 @@ import {
   parseNotasTarea,
   serializeNotasTarea,
 } from '../types/tarea';
+import { EstadoTst, ProgramacionTstItem } from '../types/programacionTst';
 
 // Credenciales solo del servidor (.env.local o variables de la plataforma); nunca llegan al navegador.
 // Las tablas proyectos y sedes tienen RLS sin permisos públicos: solo la clave secreta puede leer y escribir.
@@ -897,5 +898,173 @@ export async function applyNotaAccionInSupabase(
     accion.usuario,
     allowedProyectoIds
   );
+}
+
+// ============================================================================
+// PROGRAMACIÓN TST (ESPECIALISTA EN CONFIGURACIONES)
+// ============================================================================
+
+interface ProgramacionTstRow {
+  id: string;
+  proyecto_id: string;
+  sede_id?: string | null;
+  circuito?: string | null;
+  sede_nombre?: string | null;
+  titulo: string;
+  especialista?: string | null;
+  fecha: string;
+  hora_inicio: string;
+  hora_fin: string;
+  estado?: string | null;
+  notas?: string | null;
+  creado_por?: string | null;
+  updated_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export function normalizeProgramacionTstRow(row: ProgramacionTstRow): ProgramacionTstItem {
+  return {
+    id: String(row.id),
+    proyectoId: String(row.proyecto_id),
+    sedeId: row.sede_id || '',
+    circuito: row.circuito || '',
+    sedeNombre: row.sede_nombre || '',
+    titulo: row.titulo || '',
+    especialista: row.especialista || '',
+    fecha: row.fecha || '',
+    horaInicio: row.hora_inicio || '09:00',
+    horaFin: row.hora_fin || '10:00',
+    estado: (row.estado || 'Programada') as EstadoTst,
+    notas: row.notas || '',
+    creadoPor: row.creado_por || undefined,
+    updatedBy: row.updated_by || undefined,
+    createdAt: row.created_at || undefined,
+    updatedAt: row.updated_at || undefined,
+  };
+}
+
+export async function getProgramacionTstFromSupabase(
+  proyectoId?: string,
+  allowedProyectoIds?: string[] | null
+): Promise<ProgramacionTstItem[]> {
+  if (Array.isArray(allowedProyectoIds) && allowedProyectoIds.length === 0) return [];
+  const rows: ProgramacionTstRow[] = [];
+  const filtro = buildProyectoFilter(proyectoId, allowedProyectoIds);
+
+  for (let offset = 0; ; offset += FILAS_POR_BLOQUE) {
+    const url = `${supabaseConfig().url}/rest/v1/programacion_tst?select=*${filtro}&order=fecha.asc,hora_inicio.asc&limit=${FILAS_POR_BLOQUE}&offset=${offset}`;
+    const res = await fetch(url, {
+      headers: supabaseHeaders({ Accept: 'application/json' }),
+      cache: 'no-store',
+    });
+
+    if (!res.ok) throw await supabaseError(res, 'consulta de programación TST');
+
+    const bloque: ProgramacionTstRow[] = (await res.json()) || [];
+    rows.push(...bloque);
+    if (bloque.length < FILAS_POR_BLOQUE) break;
+  }
+
+  return rows.map(normalizeProgramacionTstRow);
+}
+
+export interface ProgramacionTstInput {
+  proyectoId: string;
+  sedeId?: string;
+  circuito?: string;
+  sedeNombre?: string;
+  titulo: string;
+  especialista?: string;
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  estado?: EstadoTst;
+  notas?: string;
+}
+
+export async function createProgramacionTstInSupabase(
+  fields: ProgramacionTstInput,
+  creadoPor: string
+): Promise<ProgramacionTstItem> {
+  const url = `${supabaseConfig().url}/rest/v1/programacion_tst`;
+  const now = new Date().toISOString();
+
+  const body = {
+    proyecto_id: fields.proyectoId,
+    sede_id: fields.sedeId?.trim() || null,
+    circuito: fields.circuito?.trim() || null,
+    sede_nombre: fields.sedeNombre?.trim() || null,
+    titulo: fields.titulo.trim(),
+    especialista: fields.especialista?.trim() || null,
+    fecha: fields.fecha,
+    hora_inicio: fields.horaInicio,
+    hora_fin: fields.horaFin,
+    estado: fields.estado || 'Programada',
+    notas: fields.notas?.trim() || null,
+    creado_por: creadoPor,
+    updated_by: creadoPor,
+    updated_at: now,
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: supabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) throw await supabaseError(res, 'creación de programación TST');
+
+  const created = await res.json();
+  return normalizeProgramacionTstRow(created?.[0]);
+}
+
+export async function updateProgramacionTstInSupabase(
+  id: string,
+  fields: Partial<ProgramacionTstInput>,
+  actualizadoPor: string,
+  allowedProyectoIds?: string[] | null
+): Promise<ProgramacionTstItem> {
+  const scope = buildProyectoFilter(undefined, allowedProyectoIds);
+  const url = `${supabaseConfig().url}/rest/v1/programacion_tst?id=eq.${encodeURIComponent(id)}${scope}`;
+
+  const body: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+    updated_by: actualizadoPor,
+  };
+
+  if (fields.sedeId !== undefined) body.sede_id = fields.sedeId.trim() || null;
+  if (fields.circuito !== undefined) body.circuito = fields.circuito.trim() || null;
+  if (fields.sedeNombre !== undefined) body.sede_nombre = fields.sedeNombre.trim() || null;
+  if (fields.titulo !== undefined) body.titulo = fields.titulo.trim();
+  if (fields.especialista !== undefined) body.especialista = fields.especialista.trim() || null;
+  if (fields.fecha !== undefined) body.fecha = fields.fecha;
+  if (fields.horaInicio !== undefined) body.hora_inicio = fields.horaInicio;
+  if (fields.horaFin !== undefined) body.hora_fin = fields.horaFin;
+  if (fields.estado !== undefined) body.estado = fields.estado;
+  if (fields.notas !== undefined) body.notas = fields.notas.trim() || null;
+
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers: supabaseHeaders({ 'Content-Type': 'application/json', Prefer: 'return=representation' }),
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) throw await supabaseError(res, 'actualización de programación TST');
+
+  const updated = await res.json();
+  if (!Array.isArray(updated) || updated.length === 0) {
+    throw new Error(`Supabase no encontró la programación TST con id ${id}`);
+  }
+  return normalizeProgramacionTstRow(updated[0]);
+}
+
+export async function deleteProgramacionTstInSupabase(id: string): Promise<void> {
+  const url = `${supabaseConfig().url}/rest/v1/programacion_tst?id=eq.${encodeURIComponent(id)}`;
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: supabaseHeaders(),
+  });
+  if (!res.ok) throw await supabaseError(res, 'eliminación de programación TST');
 }
 
