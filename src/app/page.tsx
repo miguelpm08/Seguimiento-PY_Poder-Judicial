@@ -150,10 +150,10 @@ export default function Home() {
           return;
         }
         const data = await res.json().catch(() => null);
-        if (!res.ok || !data?.success || !Array.isArray(data.programaciones)) {
+        if (!res.ok || !data?.success || !Array.isArray(data.items)) {
           throw new Error(data?.error || 'No se pudo cargar la programación TST.');
         }
-        setProgramacionTst(data.programaciones);
+        setProgramacionTst(data.items);
         setTstError(null);
       } catch (err) {
         console.error(err);
@@ -707,11 +707,11 @@ export default function Home() {
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
 
-    if (!res?.ok || !data?.success || !data.programacion) {
+    if (!res?.ok || !data?.success || !data.item) {
       failRequest(res, data, 'No se pudo crear la programación TST.');
     }
 
-    const created = data.programacion as ProgramacionTstItem;
+    const created = data.item as ProgramacionTstItem;
     setProgramacionTst((prev) => [created, ...prev]);
     showNotification(`Actividad "${created.titulo}" programada.`, 'success');
   };
@@ -740,11 +740,11 @@ export default function Home() {
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
 
-    if (!res?.ok || !data?.success || !data.programacion) {
+    if (!res?.ok || !data?.success || !data.item) {
       failRequest(res, data, 'No se pudo actualizar la programación TST.');
     }
 
-    const updated = data.programacion as ProgramacionTstItem;
+    const updated = data.item as ProgramacionTstItem;
     setProgramacionTst((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     showNotification('Programación TST actualizada.', 'success');
   };
@@ -802,8 +802,8 @@ export default function Home() {
             { cache: 'no-store' }
           );
           const data = await res.json().catch(() => null);
-          if (res.ok && data?.success && Array.isArray(data.programaciones)) {
-            setProgramacionTst(data.programaciones);
+          if (res.ok && data?.success && Array.isArray(data.items)) {
+            setProgramacionTst(data.items);
           }
         } else if (recurso === 'proyectos') {
           const query = puedeCrear(user.rol) ? '?incluirInactivos=1' : '';
