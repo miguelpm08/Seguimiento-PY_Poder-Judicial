@@ -900,6 +900,71 @@ export async function applyNotaAccionInSupabase(
   );
 }
 
+export async function applySedeNotaAccionInSupabase(
+  id: string,
+  accion: NotaAccionInput,
+  allowedProyectoIds?: string[] | null
+): Promise<SedeItem> {
+  const scope = buildProyectoFilter(undefined, allowedProyectoIds);
+  const getUrl = `${supabaseConfig().url}/rest/v1/sedes?id=eq.${encodeURIComponent(id)}${scope}&select=*`;
+  const getRes = await fetch(getUrl, {
+    headers: supabaseHeaders({ Accept: 'application/json' }),
+    cache: 'no-store',
+  });
+  if (!getRes.ok) throw await supabaseError(getRes, 'lectura de circuito para notas');
+
+  const rows: SedeRow[] = (await getRes.json()) || [];
+  if (rows.length === 0) {
+    throw new Error(`No se encontró el circuito con id ${id} o no tiene acceso.`);
+  }
+
+  const actual = normalizeSupabaseRow(rows[0]);
+  const notasActuales = parseNotasTarea(
+    actual.datosProyecto?.__notas_circuito,
+    actual.updatedBy || 'Usuario',
+    actual.lastModified
+  );
+
+  let nextNotas: NotaTarea[] = notasActuales;
+  if (accion.tipo === 'add') {
+    const nueva: NotaTarea = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      autor: accion.autor,
+      usuario: accion.usuario,
+      fecha: new Date().toISOString(),
+      texto: accion.texto.trim(),
+    };
+    nextNotas = [...notasActuales, nueva];
+  } else if (accion.tipo === 'edit') {
+    nextNotas = notasActuales.map((n) => {
+      if (n.id !== accion.notaId) return n;
+      if (!accion.esAdmin && n.usuario && n.usuario !== accion.usuario) return n;
+      return { ...n, texto: accion.texto.trim() };
+    });
+  } else if (accion.tipo === 'delete') {
+    nextNotas = notasActuales.filter((n) => {
+      if (n.id !== accion.notaId) return true;
+      if (!accion.esAdmin && n.usuario && n.usuario !== accion.usuario) return true;
+      return false;
+    });
+  }
+
+  const nextDatosProyecto: Record<string, string> = { ...(actual.datosProyecto || {}) };
+  const serialized = serializeNotasTarea(nextNotas);
+  if (serialized) {
+    nextDatosProyecto.__notas_circuito = serialized;
+  } else {
+    delete nextDatosProyecto.__notas_circuito;
+  }
+
+  return updateSedeInSupabase(
+    id,
+    { datosProyecto: nextDatosProyecto },
+    accion.usuario,
+    allowedProyectoIds
+  );
+}
+
 // ============================================================================
 // PROGRAMACIÓN TST (ESPECIALISTA EN CONFIGURACIONES)
 // ============================================================================

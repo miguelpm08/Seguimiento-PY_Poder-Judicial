@@ -444,6 +444,31 @@ export default function Home() {
     showNotification(`Circuito "${savedSede.title}" guardado correctamente.`, 'success');
   };
 
+  // Operación concurrente segura sobre comentarios/notas de un circuito (merge en servidor)
+  const handleSedeNotaAccion = async (
+    sedeId: string,
+    notaAccion:
+      | { tipo: 'add'; texto: string }
+      | { tipo: 'edit'; notaId: string; texto: string }
+      | { tipo: 'delete'; notaId: string }
+  ): Promise<SedeItem> => {
+    const res = await fetch('/api/sedes', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itemId: sedeId, notaAccion }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.sede) {
+      failRequest(res, data, 'No se pudo guardar el cambio en la nota.');
+    }
+
+    const updated = data.sede as SedeItem;
+    setSedes((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    setSelectedSedeForSubScreen((prev) => (prev && prev.id === updated.id ? updated : prev));
+    return updated;
+  };
+
   // Crear nuevo circuito
   const handleAddSede = async (newSedeData: Partial<SedeItem> & { proyectoId: string }) => {
     const res = await fetch('/api/sedes', {
@@ -795,6 +820,11 @@ export default function Home() {
           const data = await res.json().catch(() => null);
           if (res.ok && data?.success && Array.isArray(data.sedes)) {
             setSedes(data.sedes);
+            setSelectedSedeForSubScreen((prev) => {
+              if (!prev) return prev;
+              const fresh = (data.sedes as SedeItem[]).find((s) => s.id === prev.id);
+              return fresh || prev;
+            });
           }
         } else if (recurso === 'programacion_tst') {
           const res = await fetch(
@@ -1047,6 +1077,10 @@ export default function Home() {
             : []
         }
         onAddAtencion={puedeEditar(user.rol) ? handleCreateAtencion : undefined}
+        onNotaAccion={puedeEditar(user.rol) ? handleSedeNotaAccion : undefined}
+        currentUsername={user.usuario}
+        currentUserNombre={user.nombre}
+        canDeleteNotas={puedeCrear(user.rol)}
         isOpen={isSubScreenOpen}
         onClose={() => {
           setIsSubScreenOpen(false);

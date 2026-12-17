@@ -4,6 +4,7 @@ import {
   getSedesFromSupabase,
   updateSedeInSupabase,
   createSedeInSupabase,
+  applySedeNotaAccionInSupabase,
 } from '@/lib/supabase';
 import { exigirRol } from '@/lib/auth';
 import { puedeCrear, puedeEditar, proyectosPermitidosDe, puedeVerProyecto } from '@/types/auth';
@@ -49,8 +50,80 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const itemId = body?.itemId;
   const fields = body?.fields;
+  const notaAccion = body?.notaAccion;
 
-  if (typeof itemId !== 'string' || !ID_VALIDO.test(itemId) || !fields || typeof fields !== 'object') {
+  if (typeof itemId !== 'string' || !ID_VALIDO.test(itemId)) {
+    return errorResponse('Solicitud inválida.', 400);
+  }
+
+  // Operación concurrente segura sobre comentarios/notas del circuito
+  if (notaAccion && typeof notaAccion === 'object') {
+    const tipo = notaAccion.tipo;
+    try {
+      if (tipo === 'add') {
+        if (typeof notaAccion.texto !== 'string' || !notaAccion.texto.trim()) {
+          return errorResponse('La nota no puede estar vacía.', 400);
+        }
+        const sede = await applySedeNotaAccionInSupabase(
+          itemId,
+          {
+            tipo: 'add',
+            texto: notaAccion.texto,
+            autor: auth.usuario.nombre,
+            usuario: auth.usuario.usuario,
+          },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('sedes', sede.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, sede });
+      }
+      if (tipo === 'edit') {
+        if (
+          typeof notaAccion.notaId !== 'string' ||
+          typeof notaAccion.texto !== 'string' ||
+          !notaAccion.texto.trim()
+        ) {
+          return errorResponse('Datos de edición de nota no válidos.', 400);
+        }
+        const sede = await applySedeNotaAccionInSupabase(
+          itemId,
+          {
+            tipo: 'edit',
+            notaId: notaAccion.notaId,
+            texto: notaAccion.texto,
+            usuario: auth.usuario.usuario,
+            esAdmin: puedeCrear(auth.usuario.rol),
+          },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('sedes', sede.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, sede });
+      }
+      if (tipo === 'delete') {
+        if (typeof notaAccion.notaId !== 'string') {
+          return errorResponse('Identificador de nota no válido.', 400);
+        }
+        const sede = await applySedeNotaAccionInSupabase(
+          itemId,
+          {
+            tipo: 'delete',
+            notaId: notaAccion.notaId,
+            usuario: auth.usuario.usuario,
+            esAdmin: puedeCrear(auth.usuario.rol),
+          },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('sedes', sede.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, sede });
+      }
+      return errorResponse('Acción de nota no válida.', 400);
+    } catch (err) {
+      console.error('Error al actualizar notas de circuito en Supabase:', err);
+      return errorResponse('No se pudo guardar el cambio en la nota.', 502);
+    }
+  }
+
+  if (!fields || typeof fields !== 'object') {
     return errorResponse('Solicitud inválida.', 400);
   }
   if (fields.proyectoId !== undefined) {

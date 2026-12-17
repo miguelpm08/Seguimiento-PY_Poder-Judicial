@@ -4,6 +4,7 @@ import React, { useState, useEffect, useEffectEvent } from 'react';
 import { SedeItem, EstadoSede } from '../types/sede';
 import { ProyectoItem } from '../types/proyecto';
 import { AtencionItem, ESTADOS_ATENCION, EstadoAtencion } from '../types/atencion';
+import { parseNotasTarea } from '../types/tarea';
 import {
   ArrowLeft,
   Building2,
@@ -18,7 +19,23 @@ import {
   Layers,
   History,
   Plus,
+  MessageSquare,
+  Pencil,
+  Trash2,
+  Send,
 } from 'lucide-react';
+
+function formatNotaFecha(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('es-PE', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 function CopyButton({
   value,
@@ -72,6 +89,16 @@ interface SedeDetailSubScreenProps {
     horaFin?: string;
     comentarios?: string;
   }) => Promise<void>;
+  onNotaAccion?: (
+    sedeId: string,
+    notaAccion:
+      | { tipo: 'add'; texto: string }
+      | { tipo: 'edit'; notaId: string; texto: string }
+      | { tipo: 'delete'; notaId: string }
+  ) => Promise<SedeItem>;
+  currentUsername?: string;
+  currentUserNombre?: string;
+  canDeleteNotas?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onSave: (updatedSede: SedeItem) => Promise<void>;
@@ -84,6 +111,10 @@ export default function SedeDetailSubScreen({
   proyectos,
   atenciones,
   onAddAtencion,
+  onNotaAccion,
+  currentUsername = '',
+  currentUserNombre = 'Usuario',
+  canDeleteNotas = false,
   isOpen,
   onClose,
   onSave,
@@ -97,6 +128,13 @@ export default function SedeDetailSubScreen({
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showUnsavedModal, setShowUnsavedModal] = useState(false);
+
+  // Pestaña activa del panel derecho: Histórico de Atenciones vs Comentarios / Notas
+  const [rightTab, setRightTab] = useState<'atenciones' | 'notas'>('atenciones');
+  const [nuevaNota, setNuevaNota] = useState('');
+  const [isAddingNota, setIsAddingNota] = useState(false);
+  const [editingNotaId, setEditingNotaId] = useState<string | null>(null);
+  const [editingNotaText, setEditingNotaText] = useState('');
 
   // Registro rápido de atención desde la ficha
   const [showNewAtencion, setShowNewAtencion] = useState(false);
@@ -150,6 +188,7 @@ export default function SedeDetailSubScreen({
       ...Object.keys(formData.datosProyecto || {}),
     ]);
     for (const k of keys) {
+      if (k === '__notas_circuito') continue;
       if (norm(sede.datosProyecto?.[k]) !== norm(formData.datosProyecto?.[k])) {
         return true;
       }
@@ -165,11 +204,22 @@ export default function SedeDetailSubScreen({
     }
   };
 
+  const buildPayloadPreservingNotas = (draft: SedeItem): SedeItem => {
+    const nextDatos = { ...(draft.datosProyecto || {}) };
+    const latestNotas = sede?.datosProyecto?.__notas_circuito;
+    if (latestNotas) {
+      nextDatos.__notas_circuito = latestNotas;
+    } else {
+      delete nextDatos.__notas_circuito;
+    }
+    return { ...draft, datosProyecto: nextDatos };
+  };
+
   const handleSaveAndExit = async () => {
     if (!formData) return;
     setIsSaving(true);
     try {
-      await onSave(formData);
+      await onSave(buildPayloadPreservingNotas(formData));
       setShowUnsavedModal(false);
       onClose();
     } catch {
@@ -234,12 +284,54 @@ export default function SedeDetailSubScreen({
 
     setIsSaving(true);
     try {
-      await onSave(formData);
+      await onSave(buildPayloadPreservingNotas(formData));
       setIsSaving(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch {
       setIsSaving(false);
+    }
+  };
+
+  const notasCircuito = parseNotasTarea(
+    sede?.datosProyecto?.__notas_circuito,
+    sede?.updatedBy || 'Usuario',
+    sede?.lastModified
+  );
+
+  const handleAddNota = async () => {
+    if (!sede || !onNotaAccion || readOnly || !nuevaNota.trim() || isAddingNota) return;
+    setIsAddingNota(true);
+    try {
+      await onNotaAccion(sede.id, { tipo: 'add', texto: nuevaNota.trim() });
+      setNuevaNota('');
+    } finally {
+      setIsAddingNota(false);
+    }
+  };
+
+  const handleSaveEditedNota = async (notaId: string) => {
+    if (!sede || !onNotaAccion || readOnly || !editingNotaText.trim()) return;
+    try {
+      await onNotaAccion(sede.id, { tipo: 'edit', notaId, texto: editingNotaText.trim() });
+      setEditingNotaId(null);
+      setEditingNotaText('');
+    } catch {
+      // El aviso de error lo muestra la página principal
+    }
+  };
+
+  const handleDeleteNota = async (notaId: string) => {
+    if (!sede || !onNotaAccion || readOnly) return;
+    if (!window.confirm('¿Eliminar esta nota?')) return;
+    try {
+      await onNotaAccion(sede.id, { tipo: 'delete', notaId });
+      if (editingNotaId === notaId) {
+        setEditingNotaId(null);
+        setEditingNotaText('');
+      }
+    } catch {
+      // El aviso de error lo muestra la página principal
     }
   };
 
@@ -681,27 +773,74 @@ export default function SedeDetailSubScreen({
 
             </div>
 
-            {/* COLUMNA DERECHA (60%): Histórico de Atenciones del Circuito */}
-            <div className="w-full lg:w-[60%] flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 bg-slate-50/50 space-y-4">
-          <div className="p-5 rounded-md bg-white border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-2">
-                <History className="w-4 h-4 text-red-600" />
-                <span>Histórico de Atenciones ({atenciones.length})</span>
-              </span>
-              {!readOnly && onAddAtencion && (
-                <button
-                  type="button"
-                  onClick={() => setShowNewAtencion((v) => !v)}
-                  className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{showNewAtencion ? 'Cerrar formulario' : 'Registrar atención'}</span>
-                </button>
-              )}
-            </div>
+            {/* COLUMNA DERECHA (60%): Selector entre Histórico de Atenciones y Comentarios / Notas */}
+            <div className="w-full lg:w-[60%] flex-1 min-h-0 flex flex-col bg-slate-50/50">
+              {/* Barra superior de pestañas */}
+              <div className="px-5 pt-3.5 pb-2.5 border-b border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0 flex-wrap">
+                <div className="inline-flex rounded-md border border-slate-200 bg-slate-100/90 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setRightTab('atenciones')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-bold transition-colors cursor-pointer ${
+                      rightTab === 'atenciones'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <History
+                      className={`w-3.5 h-3.5 ${
+                        rightTab === 'atenciones' ? 'text-red-600' : 'text-slate-400'
+                      }`}
+                    />
+                    <span>Histórico de Atenciones</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600">
+                      {atenciones.length}
+                    </span>
+                  </button>
 
-            {showNewAtencion && !readOnly && onAddAtencion && (
+                  <button
+                    type="button"
+                    onClick={() => setRightTab('notas')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-bold transition-colors cursor-pointer ${
+                      rightTab === 'notas'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <MessageSquare
+                      className={`w-3.5 h-3.5 ${
+                        rightTab === 'notas' ? 'text-red-600' : 'text-slate-400'
+                      }`}
+                    />
+                    <span>Comentarios / Notas</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600">
+                      {notasCircuito.length}
+                    </span>
+                  </button>
+                </div>
+
+                {rightTab === 'atenciones' && !readOnly && onAddAtencion && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNewAtencion((v) => !v)}
+                    className="px-2.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{showNewAtencion ? 'Cerrar formulario' : 'Registrar atención'}</span>
+                  </button>
+                )}
+
+                {rightTab === 'notas' && (
+                  <span className="text-[11px] text-slate-400">
+                    Autor, fecha y hora automáticos
+                  </span>
+                )}
+              </div>
+
+              {rightTab === 'atenciones' ? (
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-4">
+                  <div className="p-5 rounded-md bg-white border border-slate-200 space-y-4">
+                    {showNewAtencion && !readOnly && onAddAtencion && (
               <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
@@ -866,7 +1005,159 @@ export default function SedeDetailSubScreen({
                 ))}
               </div>
             )}
-          </div>
+                  </div>
+                </div>
+              ) : (
+                /* PESTAÑA: COMENTARIOS EN FORMATO DE NOTAS */
+                <div className="flex-1 min-h-0 flex flex-col">
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-3">
+                    {notasCircuito.length === 0 ? (
+                      <div className="h-full min-h-[200px] flex flex-col items-center justify-center text-center text-slate-400">
+                        <MessageSquare className="w-7 h-7 text-slate-300 mb-2" />
+                        <p className="text-xs font-semibold text-slate-500">
+                          Aún no hay comentarios registrados en este circuito
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Agrega una nota abajo y quedará guardada con tu nombre, fecha y hora.
+                        </p>
+                      </div>
+                    ) : (
+                      notasCircuito.map((nota) => {
+                        const puedeGestionarNota =
+                          !readOnly &&
+                          Boolean(onNotaAccion) &&
+                          (canDeleteNotas || !nota.usuario || nota.usuario === currentUsername);
+                        const isEditingThis = editingNotaId === nota.id;
+                        return (
+                          <div
+                            key={nota.id}
+                            className="bg-white border border-slate-200 rounded-md shadow-2xs overflow-hidden"
+                          >
+                            <div className="px-3 py-1.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="w-5 h-5 rounded-sm bg-slate-800 text-white text-[9px] font-bold inline-flex items-center justify-center shrink-0">
+                                  {nota.autor.substring(0, 1).toUpperCase()}
+                                </span>
+                                <span className="font-bold text-slate-900 text-[11px] truncate">
+                                  {nota.autor}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="font-sans text-[11px] font-semibold text-slate-600 tabular-nums">
+                                  {formatNotaFecha(nota.fecha)}
+                                </span>
+                                {puedeGestionarNota && !isEditingThis && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingNotaId(nota.id);
+                                        setEditingNotaText(nota.texto);
+                                      }}
+                                      className="p-0.5 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-200/70 cursor-pointer"
+                                      title="Editar nota"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteNota(nota.id)}
+                                      className="p-0.5 rounded-sm text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                      title="Eliminar nota"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="px-3 py-2.5">
+                              {isEditingThis ? (
+                                <div className="space-y-2">
+                                  <textarea
+                                    rows={3}
+                                    value={editingNotaText}
+                                    onChange={(e) => setEditingNotaText(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleSaveEditedNota(nota.id);
+                                      } else if (e.key === 'Escape') {
+                                        setEditingNotaId(null);
+                                        setEditingNotaText('');
+                                      }
+                                    }}
+                                    className="w-full p-2.5 bg-slate-50 focus:bg-white border border-slate-300 rounded-md text-xs sm:text-[13px] text-slate-900 focus:border-red-600 outline-none resize-none"
+                                    autoFocus
+                                  />
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingNotaId(null);
+                                        setEditingNotaText('');
+                                      }}
+                                      className="px-2.5 py-1 rounded-sm bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveEditedNota(nota.id)}
+                                      disabled={!editingNotaText.trim()}
+                                      className="px-2.5 py-1 rounded-sm bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                      <span>Guardar</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className="text-xs sm:text-[13px] text-slate-800 whitespace-pre-wrap leading-relaxed">
+                                  {nota.texto}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {!readOnly && onNotaAccion && (
+                    <div className="p-4 border-t border-slate-200 bg-white shrink-0 space-y-2">
+                      <textarea
+                        rows={2}
+                        value={nuevaNota}
+                        onChange={(e) => setNuevaNota(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddNota();
+                          }
+                        }}
+                        placeholder="Escribe un comentario o nota de seguimiento... (Ctrl + Enter para agregar)"
+                        className="w-full p-3 bg-slate-50 focus:bg-white border border-slate-300 rounded-md text-xs sm:text-sm text-slate-900 focus:border-red-600 outline-none resize-none"
+                      />
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-slate-400">
+                          Publicando como <strong className="text-slate-600">{currentUserNombre}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleAddNota}
+                          disabled={isAddingNota || !nuevaNota.trim()}
+                          className="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>{isAddingNota ? 'Guardando...' : 'Agregar nota'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
