@@ -7,11 +7,14 @@ import {
   NotaTarea,
   PRIORIDADES_TAREA,
   PrioridadTarea,
+  SubtareaItem,
   TareaItem,
   UsuarioAsignable,
   notasToPlainText,
   parseNotasTarea,
-  serializeNotasTarea,
+  parseSubtareasTarea,
+  parseTareaData,
+  serializeTareaData,
 } from '@/types/tarea';
 import { SedeItem } from '@/types/sede';
 import { ProyectoItem } from '@/types/proyecto';
@@ -35,6 +38,9 @@ import {
   MessageSquare,
   Pencil,
   Check,
+  CheckSquare,
+  Square,
+  ListChecks,
 } from 'lucide-react';
 
 type ViewMode = 'tablero' | 'lista' | 'cronograma';
@@ -100,6 +106,14 @@ interface TableroPageProps {
       | { tipo: 'add'; texto: string }
       | { tipo: 'edit'; notaId: string; texto: string }
       | { tipo: 'delete'; notaId: string }
+  ) => Promise<TareaItem>;
+  onSubtareaAccion: (
+    id: string,
+    subtareaAccion:
+      | { tipo: 'add'; texto: string }
+      | { tipo: 'toggle'; subtareaId: string }
+      | { tipo: 'edit'; subtareaId: string; texto: string }
+      | { tipo: 'delete'; subtareaId: string }
   ) => Promise<TareaItem>;
   onDelete: (id: string) => Promise<void>;
 }
@@ -179,6 +193,7 @@ export default function TableroPage({
   onCreate,
   onUpdate,
   onNotaAccion,
+  onSubtareaAccion,
   onDelete,
 }: TableroPageProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('tablero');
@@ -194,6 +209,7 @@ export default function TableroPage({
 
   // Modal de tarea
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalRightTab, setModalRightTab] = useState<'notas' | 'subtareas'>('notas');
   const [editingTarea, setEditingTarea] = useState<TareaItem | null>(null);
   const [proyectoId, setProyectoId] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -202,6 +218,11 @@ export default function TableroPage({
   const [isAddingNota, setIsAddingNota] = useState(false);
   const [editingNotaId, setEditingNotaId] = useState<string | null>(null);
   const [editingNotaText, setEditingNotaText] = useState('');
+  const [subtareas, setSubtareas] = useState<SubtareaItem[]>([]);
+  const [nuevaSubtarea, setNuevaSubtarea] = useState('');
+  const [isAddingSubtarea, setIsAddingSubtarea] = useState(false);
+  const [editingSubtareaId, setEditingSubtareaId] = useState<string | null>(null);
+  const [editingSubtareaText, setEditingSubtareaText] = useState('');
   const [estado, setEstado] = useState<EstadoTarea>('Backlog');
   const [prioridad, setPrioridad] = useState<PrioridadTarea>('Media');
   const [porcentajeAvance, setPorcentajeAvance] = useState<number>(0);
@@ -212,6 +233,58 @@ export default function TableroPage({
   const [sedeId, setSedeId] = useState('');
   const [sedeSearch, setSedeSearch] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  // Seguimiento de comentarios leídos por usuario (localStorage) para contador de no leídos en tarjetas
+  const seenStorageKey = `on_tareas_notas_seen_v1_${currentUsername || 'anon'}`;
+  const baseStorageKey = `on_tareas_notas_base_v1_${currentUsername || 'anon'}`;
+
+  const [seenBaseline] = useState<string>(() => {
+    if (typeof window === 'undefined') return new Date().toISOString();
+    const existing = localStorage.getItem(baseStorageKey);
+    if (existing) return existing;
+    const now = new Date().toISOString();
+    localStorage.setItem(baseStorageKey, now);
+    return now;
+  });
+
+  const [seenMap, setSeenMap] = useState<Record<string, string>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = localStorage.getItem(seenStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // Ignorar si el almacenamiento estuviera corrupto
+    }
+    return {};
+  });
+
+  const markTareaSeen = (tareaId: string) => {
+    const now = new Date().toISOString();
+    setSeenMap((prev) => {
+      const next = { ...prev, [tareaId]: now };
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(seenStorageKey, JSON.stringify(next));
+        } catch {
+          // Ignorar cuota de almacenamiento
+        }
+      }
+      return next;
+    });
+  };
+
+  const getUnreadNotasCount = (t: TareaItem): number => {
+    const taskNotas = parseNotasTarea(t.descripcion, 'Usuario', t.updatedAt || t.createdAt);
+    if (taskNotas.length === 0) return 0;
+    const cutoff = seenMap[t.id] || seenBaseline;
+    return taskNotas.filter((n) => {
+      if (n.usuario && n.usuario === currentUsername) return false;
+      return Boolean(n.fecha && n.fecha > cutoff);
+    }).length;
+  };
 
   useEffect(() => {
     if (!modalOpen) return;
@@ -287,12 +360,17 @@ export default function TableroPage({
   const openNewModal = (defaultEstado: EstadoTarea = 'Backlog') => {
     const activos = proyectos.filter((p) => p.activo);
     setEditingTarea(null);
+    setModalRightTab('notas');
     setProyectoId(activeProyecto?.id || activos[0]?.id || '');
     setTitulo('');
     setNotas([]);
     setNuevaNota('');
     setEditingNotaId(null);
     setEditingNotaText('');
+    setSubtareas([]);
+    setNuevaSubtarea('');
+    setEditingSubtareaId(null);
+    setEditingSubtareaText('');
     setEstado(defaultEstado);
     setPrioridad('Media');
     setPorcentajeAvance(defaultEstado === 'Completado' ? 100 : 0);
@@ -311,13 +389,20 @@ export default function TableroPage({
       t.updatedBy ||
       t.creadoPor ||
       'Usuario';
+    const parsedData = parseTareaData(t.descripcion, autorFallback, t.updatedAt || t.createdAt);
+    markTareaSeen(t.id);
     setEditingTarea(t);
+    setModalRightTab('notas');
     setProyectoId(t.proyectoId);
     setTitulo(t.titulo);
-    setNotas(parseNotasTarea(t.descripcion, autorFallback, t.updatedAt || t.createdAt));
+    setNotas(parsedData.notas);
     setNuevaNota('');
     setEditingNotaId(null);
     setEditingNotaText('');
+    setSubtareas(parsedData.subtareas);
+    setNuevaSubtarea('');
+    setEditingSubtareaId(null);
+    setEditingSubtareaText('');
     setEstado(t.estado);
     setPrioridad(t.prioridad);
     setPorcentajeAvance(t.porcentajeAvance);
@@ -338,17 +423,97 @@ export default function TableroPage({
     texto: texto.trim(),
   });
 
-  // Notas en vivo: si la tarea ya existe, siempre refleja las notas más recientes del servidor (Realtime)
-  const notasVisibles = useMemo(() => {
-    if (!editingTarea) return notas;
+  const buildSubtarea = (texto: string): SubtareaItem => ({
+    id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    texto: texto.trim(),
+    completada: false,
+    creadoPor: currentUsername,
+    fecha: new Date().toISOString(),
+  });
+
+  // Notas y subtareas en vivo: si la tarea ya existe, refleja siempre la versión más reciente (Realtime)
+  const { notasVisibles, subtareasVisibles } = useMemo(() => {
+    if (!editingTarea) return { notasVisibles: notas, subtareasVisibles: subtareas };
     const latest = tareas.find((t) => t.id === editingTarea.id) || editingTarea;
     const autorFallback =
       usuarios.find((u) => u.usuario === (latest.updatedBy || latest.creadoPor))?.nombre ||
       latest.updatedBy ||
       latest.creadoPor ||
       'Usuario';
-    return parseNotasTarea(latest.descripcion, autorFallback, latest.updatedAt || latest.createdAt);
-  }, [editingTarea, tareas, notas, usuarios]);
+    const parsed = parseTareaData(
+      latest.descripcion,
+      autorFallback,
+      latest.updatedAt || latest.createdAt
+    );
+    return { notasVisibles: parsed.notas, subtareasVisibles: parsed.subtareas };
+  }, [editingTarea, tareas, notas, subtareas, usuarios]);
+
+  const subtareasCompletadas = useMemo(
+    () => subtareasVisibles.filter((s) => s.completada).length,
+    [subtareasVisibles]
+  );
+
+  const subtareasPct =
+    subtareasVisibles.length > 0
+      ? Math.round((subtareasCompletadas / subtareasVisibles.length) * 100)
+      : 0;
+
+  const handleAddSubtarea = async () => {
+    const texto = nuevaSubtarea.trim();
+    if (!texto || !canEdit) return;
+    setNuevaSubtarea('');
+
+    if (editingTarea) {
+      setIsAddingSubtarea(true);
+      try {
+        await onSubtareaAccion(editingTarea.id, { tipo: 'add', texto });
+      } catch {
+        setNuevaSubtarea(texto);
+      } finally {
+        setIsAddingSubtarea(false);
+      }
+      return;
+    }
+
+    setSubtareas((prev) => [...prev, buildSubtarea(texto)]);
+  };
+
+  const handleToggleSubtarea = async (subtareaId: string) => {
+    if (!canEdit) return;
+    if (editingTarea) {
+      await onSubtareaAccion(editingTarea.id, { tipo: 'toggle', subtareaId }).catch(() => null);
+      return;
+    }
+    setSubtareas((prev) =>
+      prev.map((s) => (s.id === subtareaId ? { ...s, completada: !s.completada } : s))
+    );
+  };
+
+  const handleSaveEditedSubtarea = async (subtareaId: string) => {
+    const texto = editingSubtareaText.trim();
+    if (!texto || !canEdit) return;
+    setEditingSubtareaId(null);
+    setEditingSubtareaText('');
+
+    if (editingTarea) {
+      await onSubtareaAccion(editingTarea.id, { tipo: 'edit', subtareaId, texto }).catch(() => null);
+      return;
+    }
+    setSubtareas((prev) => prev.map((s) => (s.id === subtareaId ? { ...s, texto } : s)));
+  };
+
+  const handleDeleteSubtarea = async (subtareaId: string) => {
+    if (!canEdit) return;
+    if (editingSubtareaId === subtareaId) {
+      setEditingSubtareaId(null);
+      setEditingSubtareaText('');
+    }
+    if (editingTarea) {
+      await onSubtareaAccion(editingTarea.id, { tipo: 'delete', subtareaId }).catch(() => null);
+      return;
+    }
+    setSubtareas((prev) => prev.filter((s) => s.id !== subtareaId));
+  };
 
   const handleAddNota = async () => {
     const texto = nuevaNota.trim();
@@ -438,9 +603,17 @@ export default function TableroPage({
           await onNotaAccion(editingTarea.id, { tipo: 'add', texto: nuevaNota.trim() });
           setNuevaNota('');
         }
+        if (nuevaSubtarea.trim()) {
+          await onSubtareaAccion(editingTarea.id, { tipo: 'add', texto: nuevaSubtarea.trim() });
+          setNuevaSubtarea('');
+        }
+        markTareaSeen(editingTarea.id);
       } else {
         const finalNotas = nuevaNota.trim() ? [...notas, buildNota(nuevaNota)] : notas;
-        const serializedDescripcion = serializeNotasTarea(finalNotas);
+        const finalSubtareas = nuevaSubtarea.trim()
+          ? [...subtareas, buildSubtarea(nuevaSubtarea)]
+          : subtareas;
+        const serializedDescripcion = serializeTareaData(finalNotas, finalSubtareas);
         await onCreate({
           proyectoId,
           titulo: titulo.trim(),
@@ -856,6 +1029,9 @@ export default function TableroPage({
                       const vencida = isOverdue(t);
                       const proy = proyectoById.get(t.proyectoId);
                       const timeline = getCardTimelineBadge(t);
+                      const unreadCount = getUnreadNotasCount(t);
+                      const cardSubtareas = parseSubtareasTarea(t.descripcion);
+                      const cardSubDone = cardSubtareas.filter((s) => s.completada).length;
                       return (
                         <div
                           key={t.id}
@@ -866,7 +1042,7 @@ export default function TableroPage({
                             setDragOverCol(null);
                           }}
                           onClick={() => openEditModal(t)}
-                          className={`p-3 rounded-md bg-white border shadow-sm hover:border-slate-400 transition-colors cursor-pointer space-y-2 ${
+                          className={`relative p-3 rounded-md bg-white border shadow-sm hover:border-slate-400 transition-colors cursor-pointer space-y-2 ${
                             timeline ? timeline.cardAccent : 'border-slate-300/80'
                           } ${draggedId === t.id ? 'opacity-50' : ''}`}
                         >
@@ -889,14 +1065,29 @@ export default function TableroPage({
                               )}
                             </div>
 
-                            {timeline && (
-                              <span
-                                className={`px-1.5 py-0.5 rounded-sm text-[10px] font-bold border whitespace-nowrap shrink-0 tabular-nums ${timeline.badgeClass}`}
-                                title="Días calendario pendientes según lo planificado"
-                              >
-                                {timeline.label}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {unreadCount > 0 && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold shadow-xs tabular-nums"
+                                  title={`${unreadCount} ${
+                                    unreadCount === 1
+                                      ? 'comentario nuevo sin leer'
+                                      : 'comentarios nuevos sin leer'
+                                  }`}
+                                >
+                                  <MessageSquare className="w-2.5 h-2.5" />
+                                  {unreadCount}
+                                </span>
+                              )}
+                              {timeline && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-sm text-[10px] font-bold border whitespace-nowrap shrink-0 tabular-nums ${timeline.badgeClass}`}
+                                  title="Días calendario pendientes según lo planificado"
+                                >
+                                  {timeline.label}
+                                </span>
+                              )}
+                            </div>
                           </div>
 
                           <p className="text-xs font-bold text-slate-900 leading-snug">{t.titulo}</p>
@@ -911,7 +1102,22 @@ export default function TableroPage({
                           {/* Barra de % de avance */}
                           <div className="space-y-1">
                             <div className="flex items-center justify-between text-[10px] text-slate-500 font-semibold">
-                              <span>Avance</span>
+                              <span className="inline-flex items-center gap-2">
+                                <span>Avance</span>
+                                {cardSubtareas.length > 0 && (
+                                  <span
+                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-sm border text-[9px] font-bold tabular-nums ${
+                                      cardSubDone === cardSubtareas.length
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                                    }`}
+                                    title="Subtareas completadas"
+                                  >
+                                    <CheckSquare className="w-2.5 h-2.5" />
+                                    {cardSubDone}/{cardSubtareas.length}
+                                  </span>
+                                )}
+                              </span>
                               <span className="tabular-nums text-slate-700">
                                 {t.porcentajeAvance}%
                               </span>
@@ -983,6 +1189,9 @@ export default function TableroPage({
                   filtered.map((t) => {
                     const vencida = isOverdue(t);
                     const meta = COL_META[t.estado];
+                    const unreadCount = getUnreadNotasCount(t);
+                    const rowSubtareas = parseSubtareasTarea(t.descripcion);
+                    const rowSubDone = rowSubtareas.filter((s) => s.completada).length;
                     return (
                       <tr
                         key={t.id}
@@ -990,7 +1199,24 @@ export default function TableroPage({
                         className="hover:bg-red-50/40 cursor-pointer transition-colors"
                       >
                         <td className="py-2.5 px-3">
-                          <p className="font-semibold text-slate-900">{t.titulo}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold text-slate-900">{t.titulo}</p>
+                            {unreadCount > 0 && (
+                              <span
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold tabular-nums"
+                                title={`${unreadCount} comentarios nuevos sin leer`}
+                              >
+                                <MessageSquare className="w-2.5 h-2.5" />
+                                {unreadCount}
+                              </span>
+                            )}
+                            {rowSubtareas.length > 0 && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-sm bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-semibold tabular-nums">
+                                <CheckSquare className="w-2.5 h-2.5" />
+                                {rowSubDone}/{rowSubtareas.length}
+                              </span>
+                            )}
+                          </div>
                           {(t.area || notasToPlainText(t.descripcion)) && (
                             <p className="text-[11px] text-slate-500 truncate max-w-[320px]">
                               {[t.area, notasToPlainText(t.descripcion)].filter(Boolean).join(' • ')}
@@ -1501,20 +1727,67 @@ export default function TableroPage({
                   </div>
                 </div>
 
-                {/* COLUMNA DERECHA (60%): Notas separadas por recuadros con autor, fecha y hora */}
+                {/* COLUMNA DERECHA (60%): Dividida en 2 pestañas (Notas y Seguimiento | Subtareas) */}
                 <div className="w-full lg:w-[60%] flex-1 min-h-0 flex flex-col bg-white">
-                  <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
-                    <span className="font-bold text-slate-800 text-xs uppercase tracking-wider inline-flex items-center gap-2">
-                      <MessageSquare className="w-4 h-4 text-red-600" />
-                      <span>Notas y Seguimiento ({notasVisibles.length})</span>
-                    </span>
+                  <div className="px-5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+                    <div className="inline-flex rounded-md border border-slate-200 bg-slate-100/90 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setModalRightTab('notas');
+                          if (editingTarea) markTareaSeen(editingTarea.id);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-bold transition-colors cursor-pointer ${
+                          modalRightTab === 'notas'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <MessageSquare
+                          className={`w-3.5 h-3.5 ${
+                            modalRightTab === 'notas' ? 'text-red-600' : 'text-slate-400'
+                          }`}
+                        />
+                        <span>Notas y Seguimiento</span>
+                        <span className="px-1.5 py-0.2 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600 tabular-nums">
+                          {notasVisibles.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setModalRightTab('subtareas')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-bold transition-colors cursor-pointer ${
+                          modalRightTab === 'subtareas'
+                            ? 'bg-white text-slate-900 shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <ListChecks
+                          className={`w-3.5 h-3.5 ${
+                            modalRightTab === 'subtareas' ? 'text-red-600' : 'text-slate-400'
+                          }`}
+                        />
+                        <span>Subtareas</span>
+                        <span className="px-1.5 py-0.2 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600 tabular-nums">
+                          {subtareasCompletadas}/{subtareasVisibles.length}
+                        </span>
+                      </button>
+                    </div>
+
                     <span className="text-[11px] text-slate-400">
-                      Autor, fecha y hora automáticos
+                      {modalRightTab === 'notas'
+                        ? 'Autor, fecha y hora automáticos'
+                        : subtareasVisibles.length > 0
+                        ? `${subtareasPct}% completado`
+                        : 'Lista de verificación'}
                     </span>
                   </div>
 
-                  {/* Lista de recuadros de notas */}
-                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-3 bg-slate-50/40">
+                  {modalRightTab === 'notas' ? (
+                    <>
+                      {/* Lista de recuadros de notas */}
+                      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-3 bg-slate-50/40">
                     {notasVisibles.length === 0 ? (
                       <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center text-slate-400">
                         <MessageSquare className="w-7 h-7 text-slate-300 mb-2" />
@@ -1659,6 +1932,194 @@ export default function TableroPage({
                           <span>{isAddingNota ? 'Guardando...' : 'Agregar nota'}</span>
                         </button>
                       </div>
+                    </div>
+                  )}
+                    </>
+                  ) : (
+                    /* PESTAÑA: SUBTAREAS (Checklist) */
+                    <div className="flex-1 min-h-0 flex flex-col">
+                      {/* Barra de progreso de subtareas */}
+                      {subtareasVisibles.length > 0 && (
+                        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                              <span>
+                                {subtareasCompletadas} de {subtareasVisibles.length} completadas
+                              </span>
+                              <span className="font-mono font-bold text-slate-800 tabular-nums">
+                                {subtareasPct}%
+                              </span>
+                            </div>
+                            <div className="w-full h-1.5 bg-slate-200 rounded-sm overflow-hidden">
+                              <div
+                                className="h-full bg-emerald-600 transition-all"
+                                style={{ width: `${subtareasPct}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          {canEdit && subtareasPct !== porcentajeAvance && (
+                            <button
+                              type="button"
+                              onClick={() => setPorcentajeAvance(subtareasPct)}
+                              className="px-2.5 py-1 rounded-sm bg-white hover:bg-emerald-50 border border-slate-300 hover:border-emerald-300 text-[11px] font-semibold text-slate-700 hover:text-emerald-800 whitespace-nowrap cursor-pointer"
+                              title="Copiar el porcentaje de subtareas al avance general de la tarea"
+                            >
+                              Aplicar {subtareasPct}% al avance
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Lista de subtareas */}
+                      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-2 bg-slate-50/40">
+                        {subtareasVisibles.length === 0 ? (
+                          <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center text-slate-400">
+                            <ListChecks className="w-7 h-7 text-slate-300 mb-2" />
+                            <p className="text-xs font-semibold text-slate-500">
+                              Esta tarea aún no tiene subtareas
+                            </p>
+                            <p className="text-[11px] text-slate-400 mt-0.5">
+                              Divide el trabajo en pasos concretos abajo y márcalos conforme se completen.
+                            </p>
+                          </div>
+                        ) : (
+                          subtareasVisibles.map((sub) => {
+                            const isEditingSub = editingSubtareaId === sub.id;
+                            return (
+                              <div
+                                key={sub.id}
+                                className={`flex items-start gap-2.5 p-2.5 rounded-md border transition-colors ${
+                                  sub.completada
+                                    ? 'bg-emerald-50/40 border-emerald-200/80'
+                                    : 'bg-white border-slate-200'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={!canEdit}
+                                  onClick={() => handleToggleSubtarea(sub.id)}
+                                  className="mt-0.5 shrink-0 text-slate-400 hover:text-emerald-600 disabled:opacity-60 cursor-pointer"
+                                  title={
+                                    sub.completada ? 'Marcar como pendiente' : 'Marcar como completada'
+                                  }
+                                >
+                                  {sub.completada ? (
+                                    <CheckSquare className="w-4 h-4 text-emerald-600" />
+                                  ) : (
+                                    <Square className="w-4 h-4" />
+                                  )}
+                                </button>
+
+                                <div className="flex-1 min-w-0">
+                                  {isEditingSub ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <input
+                                        type="text"
+                                        value={editingSubtareaText}
+                                        onChange={(e) => setEditingSubtareaText(e.target.value)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            handleSaveEditedSubtarea(sub.id);
+                                          } else if (e.key === 'Escape') {
+                                            setEditingSubtareaId(null);
+                                            setEditingSubtareaText('');
+                                          }
+                                        }}
+                                        className="flex-1 px-2 py-1 bg-white border border-slate-300 rounded-sm text-xs text-slate-900 focus:border-red-600 outline-none"
+                                        autoFocus
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSaveEditedSubtarea(sub.id)}
+                                        disabled={!editingSubtareaText.trim()}
+                                        className="px-2 py-1 rounded-sm bg-slate-900 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingSubtareaId(null);
+                                          setEditingSubtareaText('');
+                                        }}
+                                        className="px-2 py-1 rounded-sm bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <p
+                                      className={`text-xs sm:text-[13px] leading-snug ${
+                                        sub.completada
+                                          ? 'line-through text-slate-400'
+                                          : 'text-slate-800 font-medium'
+                                      }`}
+                                    >
+                                      {sub.texto}
+                                    </p>
+                                  )}
+                                </div>
+
+                                {canEdit && !isEditingSub && (
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingSubtareaId(sub.id);
+                                        setEditingSubtareaText(sub.texto);
+                                      }}
+                                      className="p-1 rounded-sm text-slate-400 hover:text-slate-800 hover:bg-slate-200/70 cursor-pointer"
+                                      title="Editar subtarea"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteSubtarea(sub.id)}
+                                      className="p-1 rounded-sm text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                      title="Eliminar subtarea"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {/* Caja para agregar nueva subtarea */}
+                      {canEdit && (
+                        <div className="p-4 border-t border-slate-200 bg-white shrink-0">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={nuevaSubtarea}
+                              onChange={(e) => setNuevaSubtarea(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleAddSubtarea();
+                                }
+                              }}
+                              placeholder="Escribe una nueva subtarea y presiona Enter..."
+                              className="flex-1 px-3 py-2 bg-slate-50 focus:bg-white border border-slate-300 rounded-md text-xs sm:text-sm text-slate-900 focus:border-red-600 outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddSubtarea}
+                              disabled={isAddingSubtarea || !nuevaSubtarea.trim()}
+                              className="px-3.5 py-2 rounded-md bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>{isAddingSubtarea ? 'Agregando...' : 'Agregar'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

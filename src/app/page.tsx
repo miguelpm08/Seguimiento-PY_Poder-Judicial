@@ -711,6 +711,31 @@ export default function Home() {
     return updated;
   };
 
+  // Operación concurrente segura sobre subtareas de una tarea (merge en servidor)
+  const handleSubtareaAccion = async (
+    id: string,
+    subtareaAccion:
+      | { tipo: 'add'; texto: string }
+      | { tipo: 'toggle'; subtareaId: string }
+      | { tipo: 'edit'; subtareaId: string; texto: string }
+      | { tipo: 'delete'; subtareaId: string }
+  ): Promise<TareaItem> => {
+    const res = await fetch('/api/tareas', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, subtareaAccion }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+
+    if (!res?.ok || !data?.success || !data.tarea) {
+      failRequest(res, data, 'No se pudo actualizar la subtarea.');
+    }
+
+    const updated = data.tarea as TareaItem;
+    setTareas((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    return updated;
+  };
+
   // Crear programación TST
   const handleCreateTst = async (fields: {
     proyectoId: string;
@@ -1002,6 +1027,7 @@ export default function Home() {
               onCreate={handleCreateTarea}
               onUpdate={handleUpdateTarea}
               onNotaAccion={handleNotaAccion}
+              onSubtareaAccion={handleSubtareaAccion}
               onDelete={handleDeleteTarea}
             />
           ) : activeTab === 'atenciones' ? (

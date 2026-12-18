@@ -6,9 +6,12 @@ import {
   EstadoTarea,
   NotaTarea,
   PrioridadTarea,
+  SubtareaItem,
   TareaItem,
   parseNotasTarea,
+  parseTareaData,
   serializeNotasTarea,
+  serializeTareaData,
 } from '../types/tarea';
 import { EstadoTst, ProgramacionTstItem } from '../types/programacionTst';
 
@@ -862,7 +865,7 @@ export async function applyNotaAccionInSupabase(
   }
 
   const actual = normalizeTareaRow(rows[0]);
-  const notasActuales = parseNotasTarea(
+  const { notas: notasActuales, subtareas: subtareasActuales } = parseTareaData(
     actual.descripcion,
     actual.updatedBy || actual.creadoPor || 'Usuario',
     actual.updatedAt || actual.createdAt
@@ -894,7 +897,72 @@ export async function applyNotaAccionInSupabase(
 
   return updateTareaInSupabase(
     id,
-    { descripcion: serializeNotasTarea(nextNotas) },
+    { descripcion: serializeTareaData(nextNotas, subtareasActuales) },
+    accion.usuario,
+    allowedProyectoIds
+  );
+}
+
+export type SubtareaAccionInput =
+  | { tipo: 'add'; texto: string; usuario: string }
+  | { tipo: 'toggle'; subtareaId: string; usuario: string }
+  | { tipo: 'edit'; subtareaId: string; texto: string; usuario: string }
+  | { tipo: 'delete'; subtareaId: string; usuario: string };
+
+/**
+ * Aplica una operación sobre las subtareas de una tarea leyendo primero la versión más reciente
+ * en Supabase, preservando intactas las notas existentes.
+ */
+export async function applySubtareaAccionInSupabase(
+  id: string,
+  accion: SubtareaAccionInput,
+  allowedProyectoIds?: string[] | null
+): Promise<TareaItem> {
+  const scope = buildProyectoFilter(undefined, allowedProyectoIds);
+  const getUrl = `${supabaseConfig().url}/rest/v1/tareas?id=eq.${encodeURIComponent(id)}${scope}&select=*`;
+  const getRes = await fetch(getUrl, {
+    headers: supabaseHeaders({ Accept: 'application/json' }),
+    cache: 'no-store',
+  });
+  if (!getRes.ok) throw await supabaseError(getRes, 'lectura de tarea para subtareas');
+
+  const rows: TareaRow[] = (await getRes.json()) || [];
+  if (rows.length === 0) {
+    throw new Error(`No se encontró la tarea con id ${id} o no tiene acceso.`);
+  }
+
+  const actual = normalizeTareaRow(rows[0]);
+  const { notas: notasActuales, subtareas: subtareasActuales } = parseTareaData(
+    actual.descripcion,
+    actual.updatedBy || actual.creadoPor || 'Usuario',
+    actual.updatedAt || actual.createdAt
+  );
+
+  let nextSubtareas: SubtareaItem[] = subtareasActuales;
+  if (accion.tipo === 'add') {
+    const nueva: SubtareaItem = {
+      id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      texto: accion.texto.trim(),
+      completada: false,
+      creadoPor: accion.usuario,
+      fecha: new Date().toISOString(),
+    };
+    nextSubtareas = [...subtareasActuales, nueva];
+  } else if (accion.tipo === 'toggle') {
+    nextSubtareas = subtareasActuales.map((s) =>
+      s.id === accion.subtareaId ? { ...s, completada: !s.completada } : s
+    );
+  } else if (accion.tipo === 'edit') {
+    nextSubtareas = subtareasActuales.map((s) =>
+      s.id === accion.subtareaId ? { ...s, texto: accion.texto.trim() } : s
+    );
+  } else if (accion.tipo === 'delete') {
+    nextSubtareas = subtareasActuales.filter((s) => s.id !== accion.subtareaId);
+  }
+
+  return updateTareaInSupabase(
+    id,
+    { descripcion: serializeTareaData(notasActuales, nextSubtareas) },
     accion.usuario,
     allowedProyectoIds
   );

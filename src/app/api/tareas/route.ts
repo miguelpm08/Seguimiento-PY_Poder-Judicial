@@ -11,6 +11,7 @@ import {
   updateTareaInSupabase,
   deleteTareaInSupabase,
   applyNotaAccionInSupabase,
+  applySubtareaAccionInSupabase,
 } from '@/lib/supabase';
 import { broadcastCambio } from '@/lib/realtime';
 import { exigirRol } from '@/lib/auth';
@@ -106,6 +107,7 @@ export async function PATCH(request: NextRequest) {
   const id = body?.id;
   const fields = body?.fields;
   const notaAccion = body?.notaAccion;
+  const subtareaAccion = body?.subtareaAccion;
 
   if (typeof id !== 'string' || !UUID_VALIDO.test(id)) {
     return errorResponse('Solicitud inválida.', 400);
@@ -186,6 +188,74 @@ export async function PATCH(request: NextRequest) {
       }
     }
     return errorResponse('Acción de nota no válida.', 400);
+  }
+
+  // Operación concurrente segura sobre subtareas (preserva las notas existentes)
+  if (subtareaAccion && typeof subtareaAccion === 'object') {
+    const tipo = subtareaAccion.tipo;
+    try {
+      if (tipo === 'add') {
+        if (typeof subtareaAccion.texto !== 'string' || !subtareaAccion.texto.trim()) {
+          return errorResponse('La subtarea no puede estar vacía.', 400);
+        }
+        const tarea = await applySubtareaAccionInSupabase(
+          id,
+          { tipo: 'add', texto: subtareaAccion.texto, usuario: auth.usuario.usuario },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, tarea });
+      }
+      if (tipo === 'toggle') {
+        if (typeof subtareaAccion.subtareaId !== 'string') {
+          return errorResponse('Identificador de subtarea inválido.', 400);
+        }
+        const tarea = await applySubtareaAccionInSupabase(
+          id,
+          { tipo: 'toggle', subtareaId: subtareaAccion.subtareaId, usuario: auth.usuario.usuario },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, tarea });
+      }
+      if (tipo === 'edit') {
+        if (
+          typeof subtareaAccion.subtareaId !== 'string' ||
+          typeof subtareaAccion.texto !== 'string' ||
+          !subtareaAccion.texto.trim()
+        ) {
+          return errorResponse('Datos de subtarea inválidos.', 400);
+        }
+        const tarea = await applySubtareaAccionInSupabase(
+          id,
+          {
+            tipo: 'edit',
+            subtareaId: subtareaAccion.subtareaId,
+            texto: subtareaAccion.texto,
+            usuario: auth.usuario.usuario,
+          },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, tarea });
+      }
+      if (tipo === 'delete') {
+        if (typeof subtareaAccion.subtareaId !== 'string') {
+          return errorResponse('Identificador de subtarea inválido.', 400);
+        }
+        const tarea = await applySubtareaAccionInSupabase(
+          id,
+          { tipo: 'delete', subtareaId: subtareaAccion.subtareaId, usuario: auth.usuario.usuario },
+          proyectosPermitidosDe(auth.usuario)
+        );
+        await broadcastCambio('tareas', tarea.proyectoId, auth.usuario.usuario);
+        return NextResponse.json({ success: true, tarea });
+      }
+      return errorResponse('Acción de subtarea no válida.', 400);
+    } catch (err) {
+      console.error('Error al actualizar subtareas en Supabase:', err);
+      return errorResponse('No se pudo actualizar la subtarea.', 502);
+    }
   }
 
   if (!fields || typeof fields !== 'object') {
