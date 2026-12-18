@@ -432,8 +432,18 @@ export default function TableroPage({
   });
 
   // Notas y subtareas en vivo: si la tarea ya existe, refleja siempre la versión más reciente (Realtime)
+  // Las notas se muestran siempre de más nueva a más antigua.
   const { notasVisibles, subtareasVisibles } = useMemo(() => {
-    if (!editingTarea) return { notasVisibles: notas, subtareasVisibles: subtareas };
+    const sortNewestFirst = (list: NotaTarea[]) =>
+      [...list].sort((a, b) => {
+        const ta = new Date(a.fecha).getTime();
+        const tb = new Date(b.fecha).getTime();
+        if (!Number.isNaN(ta) && !Number.isNaN(tb) && tb !== ta) return tb - ta;
+        return (b.fecha || '').localeCompare(a.fecha || '');
+      });
+    if (!editingTarea) {
+      return { notasVisibles: sortNewestFirst(notas), subtareasVisibles: subtareas };
+    }
     const latest = tareas.find((t) => t.id === editingTarea.id) || editingTarea;
     const autorFallback =
       usuarios.find((u) => u.usuario === (latest.updatedBy || latest.creadoPor))?.nombre ||
@@ -445,7 +455,7 @@ export default function TableroPage({
       autorFallback,
       latest.updatedAt || latest.createdAt
     );
-    return { notasVisibles: parsed.notas, subtareasVisibles: parsed.subtareas };
+    return { notasVisibles: sortNewestFirst(parsed.notas), subtareasVisibles: parsed.subtareas };
   }, [editingTarea, tareas, notas, subtareas, usuarios]);
 
   const subtareasCompletadas = useMemo(

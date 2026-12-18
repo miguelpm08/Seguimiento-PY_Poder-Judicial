@@ -297,7 +297,12 @@ export default function SedeDetailSubScreen({
     sede?.datosProyecto?.__notas_circuito,
     sede?.updatedBy || 'Usuario',
     sede?.lastModified
-  );
+  ).sort((a, b) => {
+    const ta = new Date(a.fecha).getTime();
+    const tb = new Date(b.fecha).getTime();
+    if (!Number.isNaN(ta) && !Number.isNaN(tb) && tb !== ta) return tb - ta;
+    return (b.fecha || '').localeCompare(a.fecha || '');
+  });
 
   const handleAddNota = async () => {
     if (!sede || !onNotaAccion || readOnly || !nuevaNota.trim() || isAddingNota) return;
